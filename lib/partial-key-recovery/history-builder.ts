@@ -1,6 +1,7 @@
 // lib/partial-key-recovery/history-builder.ts — Pure helper constructing non-secret RecoveryHistoryRecord snapshots
 import { nowVietnamIsoString } from '../time-vn'
 import { computeMaskedTemplatePreview, computeShardCheckpoints } from './history-storage'
+import { normalizePublicKeyInput, normalizeTargetAddressInput, normalizeTxHashInput } from './target-normalizer'
 import type {
   RecoveryBsgsMeta,
   RecoveryEngineMode,
@@ -35,9 +36,9 @@ export const buildRecoveryHistoryRecord = (input: BuildHistoryRecordInput): Reco
     ? computeShardCheckpoints(input.parsed.totalCombinations, input.workerCount, input.shardOffsets)
     : { shardRanges: [], overallNextStartIndex: null, evaluatedCount: BigInt(0) }
   const nowIso = nowVietnamIsoString()
-  const normAddr = input.targetAddress?.trim()
-  const normPub = input.targetPublicKey?.trim()
-  const normTx = input.targetTxHash?.trim()
+  const normAddr = normalizeTargetAddressInput(input.targetAddress ?? '')
+  const normPub = normalizePublicKeyInput(input.targetPublicKey ?? '')
+  const normTx = normalizeTxHashInput(input.targetTxHash ?? '')
 
   return {
     id: input.id,
@@ -54,9 +55,9 @@ export const buildRecoveryHistoryRecord = (input: BuildHistoryRecordInput): Reco
     testedCount: Math.max(0, Math.floor(input.testedCount)),
     elapsedMs: Math.max(0, Math.floor(input.elapsedMs)),
     matchCount: Math.max(0, Math.floor(input.matchCount)),
-    ...(normAddr ? { targetAddress: normAddr.startsWith('0x') ? normAddr.toLowerCase() : `0x${normAddr.toLowerCase()}` } : {}),
-    ...(normPub ? { targetPublicKey: normPub.toLowerCase() } : {}),
-    ...(normTx ? { targetTxHash: normTx.toLowerCase() } : {}),
+    ...(normAddr.kind === 'address' ? { targetAddress: normAddr.normalized } : {}),
+    ...(normPub.kind === 'public-key' ? { targetPublicKey: normPub.normalized } : {}),
+    ...(normTx.kind === 'tx-hash' ? { targetTxHash: normTx.normalized } : {}),
     ...(input.kangarooMeta ? { kangarooMeta: input.kangarooMeta } : {}),
     ...(input.bsgsMeta ? { bsgsMeta: input.bsgsMeta } : {}),
     source: 'local',

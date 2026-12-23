@@ -27,7 +27,8 @@ types -> lib -> store -> components -> app. Imports flow one way only.
 
 ## 5. Secrets & Storage
 - Seeds, keys and WIF never appear in: /api/addresses*, /api/vanity/*, logs, URLs, RPC calls, page props, state snapshots.
-- Remote secret paths allowed: POST /api/secrets, POST /api/secrets/bulk, POST /api/secrets/batch (max 200 ids), GET /api/secrets/[id] (single reveal). All require login session, rate limit and address re-derivation check (on writes).
+- Remote secret paths allowed: POST /api/secrets, POST /api/secrets/bulk, POST /api/secrets/batch (max 200 ids), GET /api/secrets/[id] (single reveal), PUT/GET/DELETE /api/secrets/recovery-templates/[runId] (single Partial Key Recovery template sync by run id). All require login session, rate limit and address re-derivation check (on wallet secret writes).
+- Owner decision (2026-12-23): Partial Key Recovery templates sync to MongoDB collection `recovery_templates` scoped by `userId` and deleted with their run. Templates never appear in list responses, logs, or URL queries. Existing local templates upload once then clear from browser storage.
 - Google Sheets via an Apps Script web app is an allowed store for addresses, labels, balances, run metadata and keys/seeds/WIF.
 - Storage mode per source (Vanity, Wordlist): MongoDB, Sheet, or Both.
 - Keys stay in RAM until the chosen store confirms; no local copy.

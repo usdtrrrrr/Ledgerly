@@ -54,7 +54,7 @@ export const PartialKeyRecoveryResumeStrip = ({
           </p>
           {awaitsTemplatePaste && !templateSignatureMatches && (
             <p role="status" className="text-[11px] font-mono text-amber-300">
-              Template not saved on this device. Paste the matching 64-hex template above to unlock exact offsets (signature {record.templateSignature.slice(0, 8)}…).
+              Template unavailable from server for this checkpoint (signature {record.templateSignature.slice(0, 8)}…). Paste the matching 64-hex template above to unlock Resume Next.
             </p>
           )}
         </div>

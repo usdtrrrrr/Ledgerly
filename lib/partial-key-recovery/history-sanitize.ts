@@ -1,5 +1,6 @@
 // lib/partial-key-recovery/history-sanitize.ts — Strict allowlist sanitization and forbidden-template stripping for recovery history
 import { toVietnamIsoString } from '../time-vn'
+import { canonicalTargetKey } from './target-normalizer'
 import type {
   RecoveryBsgsMeta,
   RecoveryEngineMode,
@@ -54,7 +55,8 @@ const sanitizeOptionalString = (v: unknown, maxLen: number): string | undefined 
 const sanitizeHexTarget = (v: unknown, maxLen: number): string | undefined => {
   const s = sanitizeOptionalString(v, maxLen)
   if (!s) return undefined
-  return /^(0x)?[0-9a-fA-F]+$/.test(s) ? s.toLowerCase() : undefined
+  const canonical = canonicalTargetKey(s)
+  return canonical || undefined
 }
 
 export const stripForbiddenTemplateFields = (raw: Record<string, unknown>): Record<string, unknown> => {

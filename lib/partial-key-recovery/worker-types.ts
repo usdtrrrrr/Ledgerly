@@ -15,6 +15,7 @@ export interface PartialKeyRecoveryLogSample {
   readonly address: string
   readonly offset: string
   readonly timeMs: number
+  readonly fillIn?: string
 }
 
 export interface PartialKeyRecoveryProgressEvent {

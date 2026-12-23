@@ -1,12 +1,14 @@
-// components/vault/partial-key-recovery-worker-card.tsx — Memoized per-shard worker card with speed, shard progress, safe public address sample, and 20-event drawer
+// components/vault/partial-key-recovery-worker-card.tsx — Memoized per-shard worker card with blank-char preview and 20-event memory-only drawer
 'use client'
 
 import React from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
+import { PartialKeyRecoverySampleRow } from '@/components/vault/partial-key-recovery-sample-row'
 import type { RecoveryShardCardSnapshot, RecoveryWorkerCardStatus } from '@/lib/partial-key-recovery'
 
 export interface PartialKeyRecoveryWorkerCardProps {
   readonly worker: RecoveryShardCardSnapshot
+  readonly blankPositionsLabel?: string
   readonly isExpanded: boolean
   readonly onToggleExpand: (workerId: number) => void
 }
@@ -22,19 +24,14 @@ const DOT_CLASS_BY_STATUS: Record<RecoveryWorkerCardStatus, string> = {
 
 const arePropsEqual = (prev: PartialKeyRecoveryWorkerCardProps, next: PartialKeyRecoveryWorkerCardProps): boolean => {
   if (prev.isExpanded !== next.isExpanded || prev.onToggleExpand !== next.onToggleExpand) return false
+  if (prev.blankPositionsLabel !== next.blankPositionsLabel) return false
   const a = prev.worker
   const b = next.worker
   if (a === b) return true
   if (
-    a.workerId !== b.workerId ||
-    a.state !== b.state ||
-    a.speed !== b.speed ||
-    a.tries !== b.tries ||
-    a.progressPct !== b.progressPct ||
-    a.currentOffset !== b.currentOffset
-  ) {
-    return false
-  }
+    a.workerId !== b.workerId || a.state !== b.state || a.speed !== b.speed ||
+    a.tries !== b.tries || a.progressPct !== b.progressPct || a.currentOffset !== b.currentOffset
+  ) return false
   if ((a.lastEvent?.id ?? null) !== (b.lastEvent?.id ?? null)) return false
   if (next.isExpanded && (a.events.length !== b.events.length || a.events[0]?.id !== b.events[0]?.id)) return false
   return true
@@ -42,6 +39,7 @@ const arePropsEqual = (prev: PartialKeyRecoveryWorkerCardProps, next: PartialKey
 
 const PartialKeyRecoveryWorkerCardInner = ({
   worker,
+  blankPositionsLabel = 'Blanks: none',
   isExpanded,
   onToggleExpand,
 }: PartialKeyRecoveryWorkerCardProps): React.ReactElement => {
@@ -88,16 +86,17 @@ const PartialKeyRecoveryWorkerCardInner = ({
 
         <div
           className="min-w-0 truncate whitespace-nowrap text-[10px] font-mono text-slate-300"
-          title={last ? `${last.address} · #${last.offset}` : 'Waiting for public address sample'}
+          title={last ? `${last.fillIn ? `${last.fillIn} · ` : ''}${last.address} · #${last.offset}` : 'Waiting for sample'}
         >
           {last ? (
             <>
-              <span className="text-slate-200">{last.address.slice(0, 12)}…{last.address.slice(-4)}</span>
+              {last.fillIn && <span className="text-amber-200">{last.fillIn} · </span>}
+              <span className="text-slate-200">{last.address.slice(0, 10)}…{last.address.slice(-4)}</span>
               <span className="text-slate-500"> · </span>
               <span className="text-sky-300">#{last.offset}</span>
             </>
           ) : (
-            <span className="text-slate-500">Waiting for public sample…</span>
+            <span className="text-slate-500">Waiting for sample…</span>
           )}
         </div>
       </button>
@@ -105,21 +104,19 @@ const PartialKeyRecoveryWorkerCardInner = ({
       {isExpanded && (
         <div className="border-t border-slate-800/80 bg-slate-950 px-2.5 py-2 space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-400 pb-1">
-            <span>Last {worker.events.length} / 20 samples ({worker.label} · {worker.rangeLabel})</span>
-            <span>Public Address · Offset · Time</span>
+            <span>Last {worker.events.length} / 20 ({worker.label} · {blankPositionsLabel})</span>
+            <span>Chars · Address (tap/copy) · Offset · Time</span>
           </div>
           {worker.events.length === 0 ? (
-            <p className="text-[11px] font-mono text-slate-500 py-2 text-center">No public samples recorded yet for {worker.label}.</p>
+            <p className="text-[11px] font-mono text-slate-500 py-2 text-center">No samples recorded yet for {worker.label}.</p>
           ) : (
-            <div className="max-h-52 overflow-y-auto overflow-x-hidden divide-y divide-slate-900 font-mono text-[11px]">
-              {worker.events.map((ev) => (
-                <div key={ev.id} className="py-1 flex items-center justify-between gap-2 min-w-0 tabular-nums">
-                  <span className="truncate min-w-0 text-slate-200" title={ev.address}>{ev.address}</span>
-                  <div className="flex items-center gap-2 shrink-0 text-[10px]">
-                    <span className="text-sky-300">#{ev.offset}</span>
-                    <span className="text-slate-500">{ev.timeText}</span>
-                  </div>
-                </div>
+            <div className="max-h-52 overflow-y-auto overflow-x-hidden divide-y divide-slate-900">
+              {worker.events.map((ev, idx) => (
+                <PartialKeyRecoverySampleRow
+                  key={ev.id}
+                  event={ev}
+                  previousFillIn={worker.events[idx + 1]?.fillIn}
+                />
               ))}
             </div>
           )}

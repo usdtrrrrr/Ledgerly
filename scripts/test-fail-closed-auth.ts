@@ -6,7 +6,12 @@ import { GET as authGet, POST as authPost } from '../app/api/auth/route'
 import { POST as logoutPost } from '../app/api/auth/logout/route'
 import { GET as sessionGet } from '../app/api/auth/session/route'
 import { POST as bulkDeletePost } from '../app/api/addresses/bulk-delete/route'
+import { POST as aiPost } from '../app/api/ai/route'
+import { GET as explorerGet } from '../app/api/explorer/route'
 import { GET as listsGet } from '../app/api/lists/route'
+import { GET as marketKlinesGet } from '../app/api/market/klines/route'
+import { GET as marketMacroGet } from '../app/api/market/macro/route'
+import { GET as marketGet } from '../app/api/market/route'
 import { GET as recoverHistoryGet } from '../app/api/recover/history/route'
 import { POST as secretsBatchPost } from '../app/api/secrets/batch/route'
 import { GET as secretsStatusGet } from '../app/api/secrets/status/route'
@@ -67,6 +72,11 @@ const main = async (): Promise<void> => {
       ['GET /api/vanity/runs', () => vanityRunsGet(makeReq('/api/vanity/runs'))],
       ['GET /api/vanity/matches', () => vanityMatchesGet(makeReq('/api/vanity/matches'))],
       ['GET /api/wordlist/progress', () => wordlistProgressGet(makeReq('/api/wordlist/progress'))],
+      ['GET /api/explorer', () => explorerGet(makeReq('/api/explorer?action=coverage&chain=ethereum'))],
+      ['POST /api/ai', () => aiPost(unauthPost('/api/ai'))],
+      ['GET /api/market', () => marketGet(makeReq('/api/market'))],
+      ['GET /api/market/klines', () => marketKlinesGet(makeReq('/api/market/klines'))],
+      ['GET /api/market/macro', () => marketMacroGet(makeReq('/api/market/macro'))],
       ['requirePlanRouteSession', async () => { const r = await requirePlanRouteSession(unauth()); assert.strictEqual(r.ok, false); return r.response }],
       ['middleware /api/addresses', () => middleware(makeReq('/api/addresses'))],
     ])
@@ -99,9 +109,17 @@ const main = async (): Promise<void> => {
       ['GET /api/vanity/runs', () => vanityRunsGet(makeReq('/api/vanity/runs', 'GET', badCookie))],
       ['GET /api/vanity/matches', () => vanityMatchesGet(makeReq('/api/vanity/matches', 'GET', badCookie))],
       ['GET /api/wordlist/progress', () => wordlistProgressGet(makeReq('/api/wordlist/progress', 'GET', badCookie))],
+      ['GET /api/explorer (fake bearer)', () => explorerGet(makeReq('/api/explorer?action=coverage&chain=ethereum', 'GET', badBearer))],
+      ['POST /api/ai (fake bearer)', () => aiPost(makeReq('/api/ai', 'POST', { ...badBearer, 'content-type': 'application/json' }, 'null'))],
+      ['GET /api/market (fake bearer)', () => marketGet(makeReq('/api/market', 'GET', badBearer))],
+      ['GET /api/market/klines (fake bearer)', () => marketKlinesGet(makeReq('/api/market/klines', 'GET', badBearer))],
+      ['GET /api/market/macro (fake bearer)', () => marketMacroGet(makeReq('/api/market/macro', 'GET', badBearer))],
       ['requirePlanRouteSession (bad cookie)', async () => { const r = await requirePlanRouteSession(makeReq('/api/vanity/plans', 'GET', badCookie)); assert.strictEqual(r.ok, false); return r.response }],
       ['middleware /api/addresses (no cookie)', () => middleware(makeReq('/api/addresses'))],
     ])
+    const mwFakeBearer = await middleware(makeReq('/api/explorer?action=coverage&chain=ethereum', 'GET', badBearer))
+    console.log(`middleware /api/explorer (fake bearer) -> ${mwFakeBearer.status} (forwarded; route rejects 401)`)
+    assert.strictEqual(mwFakeBearer.status, 200)
     const mwHealth = await middleware(makeReq('/api/health'))
     const mwVersion = await middleware(makeReq('/api/version'))
     console.log(`middleware /api/health -> ${mwHealth.status}, /api/version -> ${mwVersion.status}`)
@@ -141,6 +159,32 @@ const main = async (): Promise<void> => {
     assert.strictEqual(ownerScope.readUserIds.includes(SITE_OWNER_USER_ID), true)
     assert.strictEqual(ownerScope.readUserIds.includes('global'), true)
     assert.strictEqual(nonOwnerScope.readUserIds.includes(SITE_OWNER_USER_ID), false)
+
+    const expOk = await explorerGet(makeReq('/api/explorer?action=coverage&chain=ethereum', 'GET', okCookie))
+    const aiOk = await aiPost(makeReq('/api/ai', 'POST', { ...okCookie, 'content-type': 'application/json' }, 'null'))
+    const mktOk = await marketGet(makeReq('/api/market', 'GET', okBearer))
+    const klnOk = await marketKlinesGet(makeReq('/api/market/klines', 'GET', okBearer))
+    const macOk = await marketMacroGet(makeReq('/api/market/macro', 'GET', okBearer))
+    console.log(`valid session: explorer=${expOk.status}, ai(null)=${aiOk.status}, market=${mktOk.status}, klines=${klnOk.status}, macro=${macOk.status}`)
+    assert.strictEqual(expOk.status, 200)
+    assert.strictEqual(aiOk.status, 400)
+    for (const r of [mktOk, klnOk, macOk]) {
+      assert.notStrictEqual(r.status, 401)
+      assert.notStrictEqual(r.status, 503)
+    }
+
+    const expOk = await explorerGet(makeReq('/api/explorer?action=coverage&chain=ethereum', 'GET', okCookie))
+    const aiOk = await aiPost(makeReq('/api/ai', 'POST', { ...okCookie, 'content-type': 'application/json' }, 'null'))
+    const mktOk = await marketGet(makeReq('/api/market', 'GET', okBearer))
+    const klnOk = await marketKlinesGet(makeReq('/api/market/klines', 'GET', okBearer))
+    const macOk = await marketMacroGet(makeReq('/api/market/macro', 'GET', okBearer))
+    console.log(`valid session: explorer=${expOk.status}, ai(null)=${aiOk.status}, market=${mktOk.status}, klines=${klnOk.status}, macro=${macOk.status}`)
+    assert.strictEqual(expOk.status, 200)
+    assert.strictEqual(aiOk.status, 400)
+    for (const r of [mktOk, klnOk, macOk]) {
+      assert.notStrictEqual(r.status, 401)
+      assert.notStrictEqual(r.status, 503)
+    }
 
     // 4. Logout revokes session -> 401
     const logoutRes = await logoutPost(makeReq('/api/auth/logout', 'POST', okCookie))

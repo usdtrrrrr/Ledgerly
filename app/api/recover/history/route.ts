@@ -4,6 +4,7 @@ import { verifyCsrfOrigin } from '@/lib/auth/cookie-policy'
 import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
 import { SITE_OWNER_USER_ID } from '@/lib/auth/session'
 import { getRecoveryHistoryCollection, type RecoveryHistoryDocument } from '@/lib/db/mongo'
+import { deleteRecoveryTemplateByRunId, deleteRecoveryTemplatesByUser } from '@/lib/db/recovery-templates-db'
 import {
   filterRecoveryHistory,
   MAX_RECOVERY_HISTORY,
@@ -163,6 +164,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (!isRecord(item)) continue
       const doc = toDocument(item, scope.writeUserId)
       if (!doc) continue
+      const existing = await col.findOne({ userId: scope.writeUserId, id: doc.id }, { projection: { _id: 0, updatedAt: 1 } })
+      if (existing && (Date.parse(doc.updatedAt) || 0) < (Date.parse(existing.updatedAt) || 0)) {
+        continue
+      }
       await col.updateOne({ userId: scope.writeUserId, id: doc.id }, { $set: doc }, { upsert: true })
       saved += 1
     }
@@ -191,12 +196,14 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
     const scopeFilter = buildReadFilter(scope)
     if (all) {
       await col.deleteMany(scopeFilter)
+      await deleteRecoveryTemplatesByUser(scope.writeUserId)
       return NextResponse.json({ ok: true })
     }
     if (!id || !/^[a-zA-Z0-9._-]{1,80}$/.test(id)) {
       return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
     }
     await col.deleteMany({ ...scopeFilter, id })
+    await deleteRecoveryTemplateByRunId(scope.writeUserId, id)
     return NextResponse.json({ ok: true })
   } catch {
     return NextResponse.json({ error: 'Failed to delete recovery history', offline: true }, { status: 503 })

@@ -159,6 +159,7 @@ export const PartialKeyRecoveryActivityLog = ({
           <PartialKeyRecoveryWorkerCard
             key={worker.workerId}
             worker={worker}
+            blankPositionsLabel={snapshot.blankPositionsLabel}
             isExpanded={expandedWorkerId === worker.workerId}
             onToggleExpand={handleToggleWorker}
           />

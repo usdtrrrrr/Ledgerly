@@ -45,9 +45,13 @@ export const usePartialKeyRecoveryLog = (initialShards: readonly KeyRecoveryShar
     return () => document.removeEventListener('visibilitychange', handleVisibility)
   }, [])
 
-  const syncIdleShards = useCallback((shards: readonly KeyRecoveryShard[], total: bigint): void => {
+  const syncIdleShards = useCallback((
+    shards: readonly KeyRecoveryShard[],
+    total: bigint,
+    blankPositionsLabel?: string,
+  ): void => {
     if (!stateRef.current) return
-    setSnapshot(syncIdleRecoveryShards(stateRef.current, shards, total))
+    setSnapshot(syncIdleRecoveryShards(stateRef.current, shards, total, blankPositionsLabel))
   }, [])
 
   const startRunLog = useCallback((
@@ -55,9 +59,10 @@ export const usePartialKeyRecoveryLog = (initialShards: readonly KeyRecoveryShar
     total: bigint,
     engineMode: RecoveryEngineMode = 'linear',
     kangarooExpectedSteps = 0,
+    blankPositionsLabel?: string,
   ): void => {
     if (!stateRef.current) return
-    setSnapshot(resetRecoveryLogForRun(stateRef.current, shards, total, engineMode, kangarooExpectedSteps))
+    setSnapshot(resetRecoveryLogForRun(stateRef.current, shards, total, engineMode, kangarooExpectedSteps, blankPositionsLabel))
   }, [])
 
   const pushShardProgress = useCallback((

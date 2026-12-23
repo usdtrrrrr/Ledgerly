@@ -1,8 +1,8 @@
-// components/vault/use-tx-public-key-resolver.ts — React hook for resolving Ethereum transaction hashes to uncompressed public keys
+// components/vault/use-tx-public-key-resolver.ts — React hook for resolving Ethereum transaction hashes to public keys via shared normalizer
 'use client'
 
 import { useCallback, useState } from 'react'
-import { resolvePublicKeyFromTxHash } from '@/lib/partial-key-recovery'
+import { normalizeTxHashInput, resolvePublicKeyFromTxHash } from '@/lib/partial-key-recovery'
 
 export interface TxPublicKeyResolverState {
   readonly targetPublicKey: string
@@ -22,16 +22,21 @@ export const useTxPublicKeyResolver = (): TxPublicKeyResolverState => {
   const [txResolveError, setTxResolveError] = useState<string | null>(null)
 
   const resolveTxHash = useCallback(async (customTx?: string): Promise<boolean> => {
-    const rawTx = (customTx ?? targetTxHash).trim()
-    if (!rawTx) {
-      setTxResolveError('Please provide an Ethereum transaction hash (0x...)')
+    const check = normalizeTxHashInput(customTx ?? targetTxHash)
+    if (check.kind === 'empty') {
+      setTxResolveError('Please provide an Ethereum transaction hash (64 hex chars, with or without 0x)')
+      return false
+    }
+    if (!check.isValid) {
+      setTxResolveError(check.error ?? 'Invalid transaction hash')
       return false
     }
     setIsResolvingTx(true)
     setTxResolveError(null)
     try {
-      const res = await resolvePublicKeyFromTxHash(rawTx)
+      const res = await resolvePublicKeyFromTxHash(check.normalized)
       if (res.uncompressedHex) {
+        setTargetTxHash(check.normalized)
         setTargetPublicKey(res.uncompressedHex)
         setIsResolvingTx(false)
         return true

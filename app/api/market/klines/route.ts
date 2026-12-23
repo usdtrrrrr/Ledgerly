@@ -1,5 +1,7 @@
 // app/api/market/klines/route.ts — Historical candlestick klines endpoint for chart and backtest ranges (200, 1000, full)
 import { NextRequest, NextResponse } from 'next/server'
+import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
+import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
 import type { KlineCandle } from '@/lib/indicators'
 import { BINANCE_DATA_HOST, recordBinanceWeightHeader } from '@/lib/market-proxy'
 import {
@@ -25,6 +27,8 @@ const parseKlineRow = (row: unknown): KlineCandle | null => {
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
+    const auth = await authenticateSecretRoute(req)
+    if (!auth.success) return auth.response
     const sp = req.nextUrl.searchParams
     const symbol = normalizeMarketSymbol(sp.get('symbol') ?? 'BTC')
     const rawInterval = (sp.get('interval') ?? '1h').trim()

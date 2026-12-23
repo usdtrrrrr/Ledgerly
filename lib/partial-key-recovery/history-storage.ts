@@ -3,6 +3,7 @@ import { nowVietnamIsoString } from '../time-vn'
 import { findContiguousBlankRange } from './kangaroo-math'
 import { createRecoveryShards } from './sharding'
 import { computeSummaryFromShards, sanitizeRecoveryHistoryRecord } from './history-sanitize'
+import { canonicalTargetKey } from './target-normalizer'
 import type {
   LocalTemplateEntry,
   RecoveryHistoryFilter,
@@ -75,15 +76,21 @@ export const filterRecoveryHistory = (
   query: string,
 ): RecoveryHistoryRecord[] => {
   const q = query.trim().toLowerCase()
+  const qBare = canonicalTargetKey(q).replace(/^0x/, '')
   return records.filter((r) => {
     if (filter === 'resumable' && !isRecordResumable(r)) return false
     if (filter === 'linear' && r.engineMode !== 'linear') return false
     if (filter === 'bsgs' && r.engineMode !== 'bsgs') return false
     if (filter === 'kangaroo' && r.engineMode !== 'kangaroo') return false
     if (!q) return true
+    const addr = canonicalTargetKey(r.targetAddress)
+    const pub = canonicalTargetKey(r.targetPublicKey)
+    const tx = canonicalTargetKey(r.targetTxHash)
     return (
       r.maskedPreview.toLowerCase().includes(q) ||
-      (r.targetAddress?.toLowerCase().includes(q) ?? false) ||
+      addr.includes(q) || (Boolean(qBare) && addr.includes(qBare)) ||
+      pub.includes(q) || (Boolean(qBare) && pub.includes(qBare)) ||
+      tx.includes(q) || (Boolean(qBare) && tx.includes(qBare)) ||
       (r.label?.toLowerCase().includes(q) ?? false) ||
       r.templateSignature.toLowerCase().includes(q) ||
       (r.overallNextStartIndex?.includes(q) ?? false)
@@ -186,30 +193,20 @@ export const saveRecoveryHistory = (records: readonly RecoveryHistoryRecord[]): 
   }
 }
 
-export const loadSaveTemplatesLocallyFlag = (): boolean => getStorage()?.getItem(PKR_SAVE_TEMPLATES_KEY) === '1'
-
-export const clearLocalTemplates = (): void => {
-  try {
-    getStorage()?.removeItem(PKR_TEMPLATES_KEY)
-  } catch {
-    // Ignore
-  }
-}
-
-export const setSaveTemplatesLocallyFlag = (enabled: boolean): void => {
+export const clearLegacyLocalTemplates = (): void => {
   const storage = getStorage()
   if (!storage) return
   try {
-    storage.setItem(PKR_SAVE_TEMPLATES_KEY, enabled ? '1' : '0')
-    if (!enabled) clearLocalTemplates()
+    storage.removeItem(PKR_TEMPLATES_KEY)
+    storage.removeItem(PKR_SAVE_TEMPLATES_KEY)
   } catch {
     // Ignore
   }
 }
 
-export const loadLocalTemplates = (): Record<string, LocalTemplateEntry> => {
+export const readLegacyLocalTemplates = (): Record<string, LocalTemplateEntry> => {
   const storage = getStorage()
-  if (!storage || !loadSaveTemplatesLocallyFlag()) return {}
+  if (!storage) return {}
   try {
     const raw = storage.getItem(PKR_TEMPLATES_KEY)
     if (!raw) return {}
@@ -221,8 +218,8 @@ export const loadLocalTemplates = (): Record<string, LocalTemplateEntry> => {
       const map = new Map<string, unknown>(Object.entries(entry))
       const rawTemplate = map.get('rawTemplate')
       const savedAt = map.get('savedAt')
-      if (typeof rawTemplate === 'string' && rawTemplate.length >= 64 && typeof savedAt === 'string') {
-        result[sig.toLowerCase()] = { rawTemplate, savedAt }
+      if (typeof rawTemplate === 'string' && rawTemplate.length >= 64) {
+        result[sig.toLowerCase()] = { rawTemplate, savedAt: typeof savedAt === 'string' ? savedAt : nowVietnamIsoString() }
       }
     }
     return result
@@ -230,18 +227,3 @@ export const loadLocalTemplates = (): Record<string, LocalTemplateEntry> => {
     return {}
   }
 }
-
-export const saveLocalTemplate = (signature: string, rawTemplate: string): void => {
-  const storage = getStorage()
-  if (!storage || !loadSaveTemplatesLocallyFlag() || !signature || !rawTemplate.trim()) return
-  try {
-    const current = loadLocalTemplates()
-    current[signature.toLowerCase()] = { rawTemplate: rawTemplate.trim(), savedAt: nowVietnamIsoString() }
-    storage.setItem(PKR_TEMPLATES_KEY, JSON.stringify(current))
-  } catch {
-    // Ignore quota errors
-  }
-}
-
-export const getLocalTemplate = (signature: string): string | null =>
-  loadLocalTemplates()[signature.toLowerCase()]?.rawTemplate ?? null

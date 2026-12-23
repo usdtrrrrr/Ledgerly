@@ -107,6 +107,7 @@ export const getRecordsNeedingRemoteSync = (
     }
     const localMs = Date.parse(item.updatedAt) || 0
     const remoteMs = Date.parse(rem.updatedAt) || 0
+    if (localMs < remoteMs) continue
     const localAhead =
       hasAheadShardOffset(item, rem) ||
       statusRank(item.status) > statusRank(rem.status) ||
@@ -115,7 +116,6 @@ export const getRecordsNeedingRemoteSync = (
       item.matchCount > rem.matchCount ||
       (item.bsgsMeta?.giantStepsDone ?? 0) > (rem.bsgsMeta?.giantStepsDone ?? 0) ||
       (item.kangarooMeta?.dpCount ?? 0) > (rem.kangarooMeta?.dpCount ?? 0) ||
-      (item.source !== 'synced' && localMs >= remoteMs) ||
       localMs > remoteMs
     if (localAhead) out.push(item)
   }

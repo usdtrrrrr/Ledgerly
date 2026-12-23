@@ -1,5 +1,6 @@
 // lib/partial-key-recovery/worker-runner.ts — Core batched-affine worker search loop for tests and fallback execution
 import { createTemplateBatchStepper } from './batch-stepper'
+import { indexToFillIn } from './enumerator'
 import { parseKeyTemplate } from './key-template'
 import type {
   PartialKeyRecoveryLogSample,
@@ -67,7 +68,12 @@ export const runPartialKeyRecoverySearch = (
     if (uncounted > 0) testedCount += uncounted
     currentOffset = res.nextOffset
     if (res.latestAddress && res.latestIndex !== null) {
-      latestSample = { address: res.latestAddress, offset: res.latestIndex.toString(), timeMs: Date.now() }
+      latestSample = {
+        address: res.latestAddress,
+        offset: res.latestIndex.toString(),
+        timeMs: Date.now(),
+        fillIn: indexToFillIn(res.latestIndex, parsed.slots),
+      }
     }
 
     if (res.stoppedOnTarget) {

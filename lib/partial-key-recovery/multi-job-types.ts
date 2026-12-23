@@ -1,0 +1,98 @@
+// lib/partial-key-recovery/multi-job-types.ts — Shared types and shard/checkpoint helpers for multi-job recovery coordination
+import { createRecoveryCursor } from './cursor'
+import type { RecoveryEngineMode, ShardRangeCheckpoint } from './history-types'
+import type { KeyGranularity, KeyRecoveryShard } from './recovery-types'
+import { createRecoveryShards } from './sharding'
+
+export type MultiJobStatus = 'queued' | 'running' | 'stopped' | 'finished' | 'matched' | 'error'
+
+export interface MultiJobDefinition {
+  readonly id: string
+  readonly template: string
+  readonly granularity: KeyGranularity
+  readonly targetAddress?: string
+  readonly targetPublicKey?: string
+  readonly savedShards?: readonly ShardRangeCheckpoint[]
+}
+
+export interface MultiJobCheckpoint {
+  readonly jobId: string
+  readonly workerCount: number
+  readonly shards: readonly ShardRangeCheckpoint[]
+  readonly testedCount: number
+  readonly status: MultiJobStatus
+}
+
+export interface MultiJobMatch {
+  readonly jobId: string
+  readonly shardIndex: number
+  readonly foundKey: string
+  readonly derivedAddress: string
+  readonly index: string
+}
+
+export interface MultiJobState {
+  readonly id: string
+  readonly status: MultiJobStatus
+  readonly engineMode: RecoveryEngineMode
+  readonly workerCount: number
+  readonly testedCount: number
+  readonly totalCombinations: string
+  readonly offsets: readonly string[]
+  readonly match: MultiJobMatch | null
+  readonly error: string | null
+}
+
+export interface MultiJobCoordinatorOptions {
+  readonly jobs: readonly MultiJobDefinition[]
+  readonly hardwareConcurrency?: number
+  readonly spawnWorker?: () => Worker
+  readonly onUpdate?: (states: readonly MultiJobState[]) => void
+  readonly onCheckpoint?: (cp: MultiJobCheckpoint) => void
+  readonly onMatch?: (match: MultiJobMatch) => void
+  readonly onJobDone?: (state: MultiJobState) => void
+  readonly onAllDone?: (states: readonly MultiJobState[]) => void
+}
+
+export const getDefaultWorkerBudget = (hardwareConcurrency?: number): number => {
+  const detected = hardwareConcurrency ?? (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2)
+  return Math.max(1, Math.floor((Number.isFinite(detected) && detected > 0 ? detected : 2) - 1))
+}
+
+export const buildShardCheckpoints = (
+  shards: readonly KeyRecoveryShard[],
+  offsets: readonly bigint[],
+): ShardRangeCheckpoint[] =>
+  shards.map((sh, i) => {
+    const cur = createRecoveryCursor(sh, offsets[i] ?? sh.startIndex)
+    const remaining = cur.endIndex - cur.currentOffset
+    return {
+      shardIndex: cur.shardIndex,
+      startIndex: cur.startIndex.toString(),
+      endIndex: cur.endIndex.toString(),
+      currentOffset: cur.currentOffset.toString(),
+      nextStartIndex: cur.isExhausted ? cur.endIndex.toString() : cur.currentOffset.toString(),
+      remaining: remaining.toString(),
+      isComplete: cur.isExhausted,
+    }
+  })
+
+export const resolveJobShards = (
+  job: MultiJobDefinition,
+  total: bigint,
+  allocWorkers: number,
+): { shards: KeyRecoveryShard[]; offsets: bigint[] } => {
+  if (job.savedShards && job.savedShards.length > 0) {
+    const sorted = [...job.savedShards].sort((a, b) => a.shardIndex - b.shardIndex)
+    const shards: KeyRecoveryShard[] = sorted.map((s) => ({
+      shardIndex: s.shardIndex,
+      totalShards: sorted.length,
+      startIndex: BigInt(s.startIndex),
+      endIndex: BigInt(s.endIndex),
+      totalKeys: BigInt(s.endIndex) - BigInt(s.startIndex),
+    }))
+    return { shards, offsets: sorted.map((s) => BigInt(s.currentOffset)) }
+  }
+  const shards = createRecoveryShards(total, allocWorkers)
+  return { shards, offsets: shards.map((s) => s.startIndex) }
+}

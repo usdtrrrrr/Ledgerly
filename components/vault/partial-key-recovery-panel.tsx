@@ -140,9 +140,9 @@ export const PartialKeyRecoveryPanel = ({
         <div id="pkr-resume-strip" className="scroll-mt-4">
           <PartialKeyRecoveryResumeStrip
             record={rec.activeResumeRecord}
-            awaitsTemplatePaste={!rec.historyStore.lookupLocalTemplate(rec.activeResumeRecord.templateSignature)}
+            awaitsTemplatePaste={rec.templateUnavailableForResume}
             templateSignatureMatches={rec.resumeSignatureMatches}
-            disabled={!rec.parsed.isValid || rec.isTargetInvalid}
+            disabled={!rec.parsed.isValid || rec.isTargetInvalid || rec.isActiveResumeLocked}
             onResumeNext={(record) => rec.launchPool(true, record)}
             onRestartZero={() => rec.launchPool(false)}
             onClearCheckpoint={(id) => rec.clearCheckpoint(id)}
@@ -192,18 +192,18 @@ export const PartialKeyRecoveryPanel = ({
 
       <PartialKeyRecoveryHistoryPanel
         history={rec.historyStore.history}
-        saveTemplatesLocally={rec.historyStore.saveTemplatesLocally}
+        wallets={rec.wallets}
+        liveRunId={rec.historyStore.liveRunId}
         syncState={rec.historyStore.syncState}
         syncError={rec.historyStore.syncError}
+        templateSyncFailed={rec.historyStore.templateSyncFailed}
         isLoadingRemote={rec.historyStore.isLoadingRemote}
         notice={rec.historyStore.notice}
         disabled={isRunningOrPaused}
-        onToggleSaveTemplates={(enabled) => rec.historyStore.toggleSaveTemplatesLocally(enabled, rec.templateSig, rec.template)}
         onSyncNow={() => { void rec.historyStore.syncNow(false) }}
-        onResumeRecord={(record) => rec.loadHistoryRun(record, 'resume')}
-        onLoadRerunRecord={(record) => rec.loadHistoryRun(record, 'rerun')}
+        onResumeRecord={(record) => { void rec.loadHistoryRun(record, 'resume') }}
+        onLoadRerunRecord={(record) => { void rec.loadHistoryRun(record, 'rerun') }}
         onDeleteRecord={(id) => { void rec.historyStore.deleteRun(id) }}
-        hasLocalTemplate={(sig) => Boolean(rec.historyStore.lookupLocalTemplate(sig))}
       />
 
       <PartialKeyRecoveryShards shards={rec.shards} />

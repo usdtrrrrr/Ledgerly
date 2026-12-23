@@ -13,6 +13,7 @@ export interface RecoveryLogEvent {
   readonly offset: string
   readonly timeMs: number
   readonly timeText: string
+  readonly fillIn?: string
 }
 
 export interface RecoveryShardCardSnapshot {
@@ -60,6 +61,7 @@ export interface RecoveryWorkerLogSnapshot {
   readonly bsgsGiantDone?: number
   readonly bsgsMaxGiant?: number
   readonly bsgsEstMemoryKb?: number
+  readonly blankPositionsLabel?: string
 }
 
 export interface InternalShardSlot {
@@ -99,5 +101,6 @@ export interface RecoveryWorkerLogState {
   matchCount: number
   recentMatches: RecoveryRecentMatchSnapshot[]
   slots: InternalShardSlot[]
+  blankPositionsLabel: string
   lastSnapshot: RecoveryWorkerLogSnapshot
 }

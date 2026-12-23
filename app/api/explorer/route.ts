@@ -1,5 +1,6 @@
 // app/api/explorer/route.ts — Etherscan V2 proxy with rate queue, 60s cache, and RPC-only fallback
 import { NextRequest, NextResponse } from 'next/server'
+import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
 import {
   enqueueExplorerCall,
   executeRpcFallbackForAction,
@@ -16,6 +17,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
+    const auth = await authenticateSecretRoute(req)
+    if (!auth.success) return auth.response
     const validation = validateExplorerParams(req.nextUrl.searchParams)
     if (!validation.ok) {
       return NextResponse.json(

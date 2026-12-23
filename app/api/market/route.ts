@@ -1,9 +1,12 @@
 // app/api/market/route.ts — Shared 20-pair USDT spot market snapshot endpoint with Binance + CoinGecko fallback
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
 import { BINANCE_ENDPOINT_WEIGHTS, getMarketSnapshotShared } from '@/lib/market-proxy'
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
+    const auth = await authenticateSecretRoute(req)
+    if (!auth.success) return auth.response
     const payload = await getMarketSnapshotShared()
     return NextResponse.json(payload)
   } catch (err: unknown) {

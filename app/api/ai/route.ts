@@ -1,6 +1,7 @@
 // app/api/ai/route.ts — Redacted server-side technical explanation endpoint rejecting keys/seeds via redactAiPayload
 import { GoogleGenAI } from '@google/genai'
 import { NextRequest, NextResponse } from 'next/server'
+import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
 import { redactAiPayload } from '@/lib/ai-redactor'
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -8,6 +9,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
+    const auth = await authenticateSecretRoute(req)
+    if (!auth.success) return auth.response
     const rawBody: unknown = await req.json().catch(() => null)
     if (!isRecord(rawBody)) {
       return NextResponse.json({ ok: false, error: 'Invalid JSON request' }, { status: 400 })

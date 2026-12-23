@@ -1,0 +1,159 @@
+// scripts/test-pkr-multi-job.ts — Test multi-job coordinator budget (hardwareConcurrency-1), queuing, target isolation, checkpoints, stop, and shard resume
+import assert from 'node:assert/strict'
+import { secp256k1 } from '@noble/curves/secp256k1.js'
+import {
+  createMultiJobCoordinator,
+  getDefaultWorkerBudget,
+  pointToEvmAddress,
+  runPartialKeyRecoverySearch,
+  type MultiJobCheckpoint,
+  type MultiJobMatch,
+  type MultiJobState,
+  type PartialKeyRecoveryWorkerMessage,
+} from '../lib/partial-key-recovery'
+import type { PartialKeyWorkerCommand } from '../lib/partial-key-recovery/worker'
+
+const deriveAddr = (privHex: string): string => {
+  const pt = secp256k1.Point.BASE.multiply(BigInt(`0x${privHex}`))
+  return pointToEvmAddress(pt)
+}
+
+const createSyntheticWorker = (stats: { count: number; maxConcurrent: number; active: number }): Worker => {
+  stats.count += 1
+  stats.active += 1
+  stats.maxConcurrent = Math.max(stats.maxConcurrent, stats.active)
+  let closed = false
+
+  const workerObj = {
+    onmessage: null as ((ev: MessageEvent<PartialKeyRecoveryWorkerMessage>) => void) | null,
+    onerror: null as ((ev: ErrorEvent) => void) | null,
+    postMessage: (cmd: PartialKeyWorkerCommand) => {
+      if (cmd.type === 'start') {
+        const startIndex = BigInt(cmd.startIndex)
+        const endIndex = BigInt(cmd.endIndex)
+        const startOffset = BigInt(cmd.startOffset)
+        setTimeout(() => {
+          if (closed) return
+          runPartialKeyRecoverySearch(
+            {
+              template: cmd.template,
+              granularity: cmd.granularity,
+              shard: {
+                shardIndex: cmd.shardIndex,
+                totalShards: cmd.totalShards,
+                startIndex,
+                endIndex,
+                totalKeys: endIndex - startIndex,
+              },
+              startOffset,
+              targetAddress: cmd.targetAddress,
+              matchAddresses: cmd.matchAddresses,
+            },
+            (msg) => {
+              if (!closed && workerObj.onmessage) {
+                workerObj.onmessage({ data: msg } as unknown as MessageEvent<PartialKeyRecoveryWorkerMessage>)
+              }
+            },
+          )
+        }, 5)
+      }
+    },
+    terminate: () => {
+      if (!closed) {
+        closed = true
+        stats.active = Math.max(0, stats.active - 1)
+      }
+    },
+  }
+  return workerObj as unknown as Worker
+}
+
+const main = async (): Promise<void> => {
+  // 1. Worker budget: hardwareConcurrency - 1 (min 1)
+  assert.equal(getDefaultWorkerBudget(1), 1)
+  assert.equal(getDefaultWorkerBudget(4), 3)
+  assert.equal(getDefaultWorkerBudget(8), 7)
+  console.log('PASS budget: hardwareConcurrency - 1 (min 1)')
+
+  // 2. Three synthetic 1-blank (16-key) jobs with budget=2 (hardwareConcurrency=3): 2 run immediately, 3rd queues
+  const keyA = '100000000000000000000000000000000000000000000000000000000000000a'
+  const keyB = '2000000000000000000000000000000000000000000000000000000000000005'
+  const keyC = '300000000000000000000000000000000000000000000000000000000000000c'
+  const addrA = deriveAddr(keyA)
+  const addrB = deriveAddr(keyB)
+  const addrC = deriveAddr(keyC)
+
+  const stats = { count: 0, maxConcurrent: 0, active: 0 }
+  const matches: MultiJobMatch[] = []
+  const checkpoints: MultiJobCheckpoint[] = []
+  let allDoneStates: readonly MultiJobState[] = []
+
+  await new Promise<void>((resolve) => {
+    const coord = createMultiJobCoordinator({
+      hardwareConcurrency: 3,
+      jobs: [
+        { id: 'job-a', template: `${keyA.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrA },
+        { id: 'job-b', template: `${keyB.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrB },
+        { id: 'job-c', template: `${keyC.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrC },
+      ],
+      spawnWorker: () => createSyntheticWorker(stats),
+      onCheckpoint: (cp) => checkpoints.push(cp),
+      onMatch: (m) => matches.push(m),
+      onAllDone: (s) => { allDoneStates = s; resolve() },
+    })
+    assert.equal(coord.budget, 2)
+    coord.start()
+    const init = coord.getStates()
+    assert.equal(init.filter((j) => j.status === 'running').length, 2, 'Exactly budget=2 jobs start immediately')
+    assert.equal(init.filter((j) => j.status === 'queued').length, 1, 'Extra 3rd job queues')
+  })
+
+  assert.ok(stats.maxConcurrent <= 2, `Worker concurrency ${stats.maxConcurrent} exceeded budget 2`)
+  assert.equal(matches.length, 3, 'Each job must find its own target only')
+  assert.equal(matches.find((m) => m.jobId === 'job-a')?.derivedAddress.toLowerCase(), addrA.toLowerCase())
+  assert.equal(matches.find((m) => m.jobId === 'job-b')?.derivedAddress.toLowerCase(), addrB.toLowerCase())
+  assert.equal(matches.find((m) => m.jobId === 'job-c')?.derivedAddress.toLowerCase(), addrC.toLowerCase())
+  assert.ok(allDoneStates.every((s) => s.status === 'matched'))
+  assert.ok(checkpoints.some((c) => c.jobId === 'job-a') && checkpoints.some((c) => c.jobId === 'job-c'))
+  console.log(`PASS multi-job: maxConcurrent=${stats.maxConcurrent}<=2, 3/3 isolated matches, queuing & checkpoints verified`)
+
+  // 3. Resume preserves stored shard ranges + per-job stop works
+  const resumeStats = { count: 0, maxConcurrent: 0, active: 0 }
+  const resumeCheckpoints: MultiJobCheckpoint[] = []
+  const resumeMatches: MultiJobMatch[] = []
+  const savedShards = [
+    { shardIndex: 0, startIndex: '0', endIndex: '8', currentOffset: '8', nextStartIndex: '8', remaining: '0', isComplete: true },
+    { shardIndex: 1, startIndex: '8', endIndex: '16', currentOffset: '9', nextStartIndex: '9', remaining: '7', isComplete: false },
+  ]
+  await new Promise<void>((resolve) => {
+    const coord = createMultiJobCoordinator({
+      hardwareConcurrency: 5,
+      jobs: [
+        { id: 'job-resume', template: `${keyA.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrA, savedShards },
+        { id: 'job-stop', template: `${keyB.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrB },
+      ],
+      spawnWorker: () => createSyntheticWorker(resumeStats),
+      onCheckpoint: (cp) => resumeCheckpoints.push(cp),
+      onMatch: (m) => resumeMatches.push(m),
+      onAllDone: () => resolve(),
+    })
+    coord.start()
+    coord.stopJob('job-stop')
+    const stopSt = coord.getStates().find((s) => s.id === 'job-stop')
+    assert.equal(stopSt?.status, 'stopped')
+  })
+  const resumedCp = resumeCheckpoints.find((c) => c.jobId === 'job-resume')
+  assert.ok(resumedCp)
+  assert.equal(resumedCp.workerCount, 2, 'Resume must keep stored shard count')
+  assert.equal(resumedCp.shards[0].startIndex, '0')
+  assert.equal(resumedCp.shards[0].endIndex, '8')
+  assert.equal(resumedCp.shards[1].startIndex, '8')
+  assert.equal(resumedCp.shards[1].endIndex, '16')
+  assert.equal(resumeMatches.length, 1)
+  assert.equal(resumeMatches[0].jobId, 'job-resume')
+  console.log('PASS resume+stop: stored shard ranges preserved and stopped job isolated')
+
+  console.log('\nALL PKR MULTI-JOB COORDINATOR TESTS PASSED')
+}
+
+main().catch((err: unknown) => { console.error(err); process.exit(1) })

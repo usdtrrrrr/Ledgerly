@@ -126,23 +126,19 @@ export {
 } from './history-sanitize'
 
 export {
-  clearLocalTemplates,
+  clearLegacyLocalTemplates,
   computeMaskedTemplatePreview,
   computeShardCheckpoints,
   filterRecoveryHistory,
-  getLocalTemplate,
   isRecordResumable,
-  loadLocalTemplates,
   loadRecoveryHistory,
-  loadSaveTemplatesLocallyFlag,
   MAX_RECOVERY_HISTORY,
   mergeRecoveryHistory,
   PKR_HISTORY_KEY,
   PKR_SAVE_TEMPLATES_KEY,
   PKR_TEMPLATES_KEY,
-  saveLocalTemplate,
+  readLegacyLocalTemplates,
   saveRecoveryHistory,
-  setSaveTemplatesLocallyFlag,
 } from './history-storage'
 
 export {
@@ -189,3 +185,54 @@ export {
 
 export { pushRecoveryBsgsProgress } from './worker-log'
 export type { RecoveryBsgsMeta } from './history-types'
+
+export {
+  diffFillInChars,
+  formatBlankPositionsHeader,
+  formatSampleTimeText,
+  type FillInCharDiff,
+} from './sample-format'
+
+export {
+  canonicalTargetKey,
+  detectAndNormalizePubKeyOrTx,
+  normalizePublicKeyInput,
+  normalizeTargetAddressInput,
+  normalizeTxHashInput,
+  type DetectedTargetKind,
+  type NormalizedTargetResult,
+} from './target-normalizer'
+
+export {
+  computeRunPercentTested,
+  formatBlanksAndOffset,
+  formatElapsedCompact,
+  formatHistoryTimestamp,
+  formatShortTarget,
+  groupRecoveryHistory,
+  isRunActiveElsewhereRecently,
+  resolveRecordTarget,
+  resolveRunDisplayStatus,
+  STALE_RUNNING_MS,
+  type RecoveryDisplayStatus,
+  type RecoveryHistoryGroup,
+  type WalletLabelLookupItem,
+} from './history-grouping'
+
+export {
+  createMultiJobCoordinator,
+  getDefaultWorkerBudget,
+  type MultiJobCheckpoint,
+  type MultiJobCoordinatorOptions,
+  type MultiJobDefinition,
+  type MultiJobMatch,
+  type MultiJobStatus,
+  type MultiJobState,
+} from './multi-job-coordinator'
+
+export {
+  fetchRemoteRecoveryTemplate,
+  migrateLegacyLocalTemplates,
+  saveRemoteRecoveryTemplate,
+  type RemoteRecoveryTemplate,
+} from './template-sync'

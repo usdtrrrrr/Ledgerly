@@ -13,18 +13,10 @@ import {
   type RecoveryWorkerLogSnapshot,
   type RecoveryWorkerLogState,
 } from './worker-log-types'
+import { formatSampleTimeText } from './sample-format'
 import type { PartialKeyRecoveryLogSample } from './worker-types'
 
 export * from './worker-log-types'
-
-const formatTimeText = (ms: number): string => {
-  const d = new Date(Number.isFinite(ms) && ms >= 0 ? ms : Date.now())
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  const ss = String(d.getSeconds()).padStart(2, '0')
-  const milli = String(d.getMilliseconds()).padStart(3, '0')
-  return `${hh}:${mm}:${ss}.${milli}`
-}
 
 const createSlot = (sh: KeyRecoveryShard): InternalShardSlot => ({
   workerId: sh.shardIndex, shardStart: sh.startIndex, shardEnd: sh.endIndex, shardTotal: sh.totalKeys,
@@ -84,6 +76,7 @@ export const buildRecoveryLogSnapshot = (state: RecoveryWorkerLogState): Recover
     engineMode: state.engineMode, kangarooDpCount: state.kangarooDpCount, kangarooExpectedSteps: state.kangarooExpectedSteps,
     bsgsPhase: state.bsgsPhase, bsgsBabyBuilt: state.bsgsBabyBuilt, bsgsBabyTotal: state.bsgsBabyTotal,
     bsgsGiantDone: state.bsgsGiantDone, bsgsMaxGiant: state.bsgsMaxGiant, bsgsEstMemoryKb: state.bsgsEstMemoryKb,
+    blankPositionsLabel: state.blankPositionsLabel,
   }
 }
 
@@ -94,18 +87,25 @@ export const createRecoveryLogState = (shards: readonly KeyRecoveryShard[], tota
     bsgsPhase: 'baby', bsgsBabyBuilt: 0, bsgsBabyTotal: 0, bsgsGiantDone: 0, bsgsMaxGiant: 0, bsgsEstMemoryKb: 0,
     isPaused: false, isHidden: false, nextEventId: 0, lastEmitMs: -PKR_LOG_INTERVAL_MS,
     totalCombinations, totalTested: 0, keysPerSec: 0, etaSeconds: 0, elapsedMs: 0, matchCount: 0, recentMatches: [], slots,
+    blankPositionsLabel: 'Blanks: none',
     lastSnapshot: {
       workers: [], activeWorkers: 0, workerCount: slots.length, keysPerSec: 0, totalTested: 0,
       totalCombinations, etaSeconds: 0, elapsedMs: 0, matchCount: 0, recentMatches: [], isPaused: false, isHidden: false, runStatus: 'idle',
-      engineMode: 'linear', kangarooDpCount: 0, kangarooExpectedSteps: 0,
+      engineMode: 'linear', kangarooDpCount: 0, kangarooExpectedSteps: 0, blankPositionsLabel: 'Blanks: none',
     },
   }
   state.lastSnapshot = buildRecoveryLogSnapshot(state)
   return state
 }
 
-export const syncIdleRecoveryShards = (state: RecoveryWorkerLogState, shards: readonly KeyRecoveryShard[], totalCombinations: bigint): RecoveryWorkerLogSnapshot => {
+export const syncIdleRecoveryShards = (
+  state: RecoveryWorkerLogState,
+  shards: readonly KeyRecoveryShard[],
+  totalCombinations: bigint,
+  blankPositionsLabel?: string,
+): RecoveryWorkerLogSnapshot => {
   state.totalCombinations = totalCombinations
+  if (blankPositionsLabel !== undefined) state.blankPositionsLabel = blankPositionsLabel
   state.slots = shards.map(createSlot)
   state.lastSnapshot = buildRecoveryLogSnapshot(state)
   return state.lastSnapshot
@@ -117,11 +117,13 @@ export const resetRecoveryLogForRun = (
   totalCombinations: bigint,
   engineMode: 'linear' | 'bsgs' | 'kangaroo' = 'linear',
   kangarooExpectedSteps = 0,
+  blankPositionsLabel?: string,
 ): RecoveryWorkerLogSnapshot => {
   state.runStatus = 'running'; state.engineMode = engineMode; state.kangarooDpCount = 0
   state.kangarooExpectedSteps = kangarooExpectedSteps; state.totalCombinations = totalCombinations; state.totalTested = 0
   state.bsgsPhase = 'baby'; state.bsgsBabyBuilt = 0; state.bsgsBabyTotal = 0; state.bsgsGiantDone = 0; state.bsgsMaxGiant = 0; state.bsgsEstMemoryKb = 0
   state.keysPerSec = 0; state.etaSeconds = 0; state.elapsedMs = 0; state.matchCount = 0; state.recentMatches = []
+  if (blankPositionsLabel !== undefined) state.blankPositionsLabel = blankPositionsLabel
   state.lastEmitMs = -PKR_LOG_INTERVAL_MS; state.slots = shards.map(createSlot)
   state.lastSnapshot = buildRecoveryLogSnapshot(state)
   return state.lastSnapshot
@@ -185,7 +187,8 @@ export const pushRecoveryShardProgress = (
     state.nextEventId += 1
     pushRing(slot, {
       id: state.nextEventId, address: sample.address, offset: sample.offset,
-      timeMs: sample.timeMs, timeText: formatTimeText(sample.timeMs),
+      timeMs: sample.timeMs, timeText: formatSampleTimeText(sample.timeMs),
+      ...(sample.fillIn !== undefined ? { fillIn: sample.fillIn } : {}),
     })
   }
 }

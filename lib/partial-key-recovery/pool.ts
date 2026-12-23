@@ -7,6 +7,7 @@ import { findContiguousBlankRange } from './kangaroo-math'
 import { parseKeyTemplate } from './key-template'
 import type { KeyGranularity, KeyRecoveryShard } from './recovery-types'
 import { createRecoveryShards } from './sharding'
+import { normalizePublicKeyInput, normalizeTargetAddressInput } from './target-normalizer'
 import type { PartialKeyWorkerCommand } from './worker'
 import { runPartialKeyRecoverySearch } from './worker-runner'
 import type {
@@ -68,8 +69,12 @@ export const startPartialKeyRecoveryPool = (
     return { shards: [], engineMode: 'linear', isKangaroo: false, isBsgs: false, pause: () => {}, resume: () => {}, stop: () => {}, getCurrentOffsets: () => [] }
   }
 
+  const normAddrRes = normalizeTargetAddressInput(targetAddress ?? '')
+  const normPubRes = normalizePublicKeyInput(targetPublicKey ?? '')
+  const normTargetAddress = normAddrRes.kind === 'address' ? normAddrRes.normalized : undefined
+  const normTargetPublicKey = normPubRes.kind === 'public-key' ? normPubRes.normalized : ''
   const contiguousRange = findContiguousBlankRange(parsed)
-  const selection = selectRecoveryEngine(contiguousRange, targetPublicKey ?? '')
+  const selection = selectRecoveryEngine(contiguousRange, normTargetPublicKey)
   const engineMode = selection.mode
   const isKangaroo = engineMode === 'kangaroo'
   const isBsgs = engineMode === 'bsgs'
@@ -87,7 +92,7 @@ export const startPartialKeyRecoveryPool = (
     }
   }
 
-  if (isBsgs && targetPublicKey) {
+  if (isBsgs && normTargetPublicKey) {
     const worker = spawnWorker ? spawnWorker() : createDefaultWorker()
     if (worker) {
       workers.push(worker)
@@ -107,10 +112,10 @@ export const startPartialKeyRecoveryPool = (
         }
       }
       worker.onerror = (err: ErrorEvent) => onError?.(err.message || 'BSGS worker failure')
-      worker.postMessage({ type: 'start-bsgs', template, granularity, targetPublicKey: targetPublicKey.trim() } satisfies PartialKeyWorkerCommand)
+      worker.postMessage({ type: 'start-bsgs', template, granularity, targetPublicKey: normTargetPublicKey } satisfies PartialKeyWorkerCommand)
     } else {
       bsgsFallback = startBsgsSearch({
-        targetPublicKey: targetPublicKey.trim(),
+        targetPublicKey: normTargetPublicKey,
         range: contiguousRange,
         onProgress: (p) => onBsgsProgress?.(p),
         onMatch: (sol, total) => { anyFound = true; onMatch?.(0, sol.privateKeyHex, sol.derivedAddress, sol.scalarX); shardTested[0] = total },
@@ -128,9 +133,9 @@ export const startPartialKeyRecoveryPool = (
   }
 
   let kangarooSession: KangarooSessionHandle | null = null
-  if (isKangaroo && targetPublicKey) {
+  if (isKangaroo && normTargetPublicKey) {
     kangarooSession = createKangarooSession({
-      targetPublicKey: targetPublicKey.trim(), range: contiguousRange, workerCount: Math.max(1, workerCount),
+      targetPublicKey: normTargetPublicKey, range: contiguousRange, workerCount: Math.max(1, workerCount),
       onProgress: (jumps, rate, dpCount) => onKangarooProgress?.(jumps, rate, dpCount),
       onMatch: (foundKey, derivedAddress) => { anyFound = true; onMatch?.(0, foundKey, derivedAddress, BigInt(0)) },
       onFinished: (found) => { hasFinished = true; isStopped = true; terminateAll(); onFinished?.(found, shardTested.reduce((a, b) => a + b, 0)) },
@@ -142,7 +147,7 @@ export const startPartialKeyRecoveryPool = (
     if (hasFinished) return
     finishedCount += 1; shardTested[idx] = tested
     if (found) anyFound = true
-    if (finishedCount === shards.length || (anyFound && Boolean(targetAddress?.trim()))) {
+    if (finishedCount === shards.length || (anyFound && Boolean(normTargetAddress))) {
       hasFinished = true; isStopped = true; terminateAll()
       onFinished?.(anyFound, shardTested.reduce((acc, n) => acc + n, 0))
     }
@@ -160,7 +165,7 @@ export const startPartialKeyRecoveryPool = (
     } else if (msg.type === 'match') {
       anyFound = true; activeOffsets[idx] = BigInt(msg.index)
       onMatch?.(msg.shardIndex, msg.foundKey, msg.derivedAddress, BigInt(msg.index))
-      if (targetAddress?.trim()) completeLinearShard(idx, msg.testedCount, true)
+      if (normTargetAddress) completeLinearShard(idx, msg.testedCount, true)
     } else if (msg.type === 'finished') {
       activeOffsets[idx] = BigInt(msg.finalOffset); completeLinearShard(idx, msg.testedCount, msg.found)
     } else if (msg.type === 'error') {
@@ -182,14 +187,14 @@ export const startPartialKeyRecoveryPool = (
         worker.postMessage({
           type: 'start', template, granularity, shardIndex: shard.shardIndex, totalShards: shard.totalShards,
           startIndex: shard.startIndex.toString(), endIndex: shard.endIndex.toString(), startOffset: startOff.toString(),
-          ...(targetAddress?.trim() ? { targetAddress: targetAddress.trim() } : {}),
+          ...(normTargetAddress ? { targetAddress: normTargetAddress } : {}),
           ...(matchAddresses?.length ? { matchAddresses } : {}),
         } satisfies PartialKeyWorkerCommand)
       }
     } else {
       setTimeout(() => {
         if (!isStopped) {
-          runPartialKeyRecoverySearch({ template, granularity, shard, startOffset: startOff, targetAddress, matchAddresses }, (m) => handleMessage(idx, m))
+          runPartialKeyRecoverySearch({ template, granularity, shard, startOffset: startOff, targetAddress: normTargetAddress, matchAddresses }, (m) => handleMessage(idx, m))
         }
       }, 10)
     }

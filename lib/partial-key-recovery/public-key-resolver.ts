@@ -2,6 +2,7 @@
 import { secp256k1 } from '@noble/curves/secp256k1'
 import { keccak256, recoverPublicKey, serializeTransaction, type TransactionSerializable } from 'viem'
 import { BASE_POINT } from './kangaroo-math'
+import { normalizePublicKeyInput, normalizeTxHashInput } from './target-normalizer'
 
 export interface ParsedPublicKeyInfo {
   readonly point: typeof BASE_POINT
@@ -47,12 +48,11 @@ const parseOptionalNum = (val: string | undefined): number | undefined =>
   val !== undefined ? Number(BigInt(val)) : undefined
 
 export const parseSecp256k1PublicKey = (input: string): ParsedPublicKeyInfo => {
-  const clean = input.trim().toLowerCase().replace(/^0x/, '')
-  let normalized = clean
-  if (clean.length === 128) normalized = `04${clean}`
-  if (!/^(02|03)[0-9a-f]{64}$/.test(normalized) && !/^04[0-9a-f]{128}$/.test(normalized)) {
-    throw new Error('Public key must be 33-byte compressed (02/03...) or 65-byte uncompressed (04...)')
+  const checked = normalizePublicKeyInput(input)
+  if (!checked.isValid || checked.kind !== 'public-key') {
+    throw new Error(checked.error ?? 'Public key must be 33-byte compressed (02/03...) or 65-byte uncompressed (04...)')
   }
+  const normalized = checked.bareHex
 
   const point = secp256k1.ProjectivePoint.fromHex(normalized)
   const aff = point.toAffine()
@@ -140,10 +140,11 @@ export const resolvePublicKeyFromTxHash = async (
   txHash: string,
   customRpcUrl?: string,
 ): Promise<ParsedPublicKeyInfo> => {
-  const clean = txHash.trim()
-  if (!/^0x[0-9a-fA-F]{64}$/.test(clean)) {
-    throw new Error('Transaction hash must be a 66-character hex string starting with 0x')
+  const checked = normalizeTxHashInput(txHash)
+  if (!checked.isValid || checked.kind !== 'tx-hash') {
+    throw new Error(checked.error ?? 'Transaction hash must be 64 hex characters (with or without 0x)')
   }
+  const clean = checked.normalized
 
   const rpcList = customRpcUrl ? [customRpcUrl, ...PUBLIC_ETH_RPCS] : PUBLIC_ETH_RPCS
   let lastErr: Error | null = null
