@@ -1,7 +1,6 @@
 // app/api/market/klines/route.ts — Historical candlestick klines endpoint for chart and backtest ranges (200, 1000, full)
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
-import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
 import type { KlineCandle } from '@/lib/indicators'
 import { BINANCE_DATA_HOST, recordBinanceWeightHeader } from '@/lib/market-proxy'
 import {

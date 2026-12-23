@@ -1,7 +1,7 @@
 // components/vault/partial-key-recovery-sample-row.tsx — Memory-only sample log row showing blank chars with diff highlight, address tap/copy, offset, and time
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { diffFillInChars, type RecoveryLogEvent } from '@/lib/partial-key-recovery'
 
@@ -21,6 +21,13 @@ export const PartialKeyRecoverySampleRow = ({
 }: PartialKeyRecoverySampleRowProps): React.ReactElement => {
   const [expandedAddr, setExpandedAddr] = useState<boolean>(false)
   const [copied, setCopied] = useState<boolean>(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
 
   const charDiffs = useMemo(
     () => (event.fillIn ? diffFillInChars(event.fillIn, previousFillIn) : []),
@@ -33,7 +40,11 @@ export const PartialKeyRecoverySampleRow = ({
       void navigator.clipboard.writeText(event.address).then(
         () => {
           setCopied(true)
-          setTimeout(() => setCopied(false), 1200)
+          if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+          copyTimerRef.current = setTimeout(() => {
+            copyTimerRef.current = null
+            setCopied(false)
+          }, 1200)
         },
         () => {},
       )

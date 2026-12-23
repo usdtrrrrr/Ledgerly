@@ -173,19 +173,6 @@ const main = async (): Promise<void> => {
       assert.notStrictEqual(r.status, 503)
     }
 
-    const expOk = await explorerGet(makeReq('/api/explorer?action=coverage&chain=ethereum', 'GET', okCookie))
-    const aiOk = await aiPost(makeReq('/api/ai', 'POST', { ...okCookie, 'content-type': 'application/json' }, 'null'))
-    const mktOk = await marketGet(makeReq('/api/market', 'GET', okBearer))
-    const klnOk = await marketKlinesGet(makeReq('/api/market/klines', 'GET', okBearer))
-    const macOk = await marketMacroGet(makeReq('/api/market/macro', 'GET', okBearer))
-    console.log(`valid session: explorer=${expOk.status}, ai(null)=${aiOk.status}, market=${mktOk.status}, klines=${klnOk.status}, macro=${macOk.status}`)
-    assert.strictEqual(expOk.status, 200)
-    assert.strictEqual(aiOk.status, 400)
-    for (const r of [mktOk, klnOk, macOk]) {
-      assert.notStrictEqual(r.status, 401)
-      assert.notStrictEqual(r.status, 503)
-    }
-
     // 4. Logout revokes session -> 401
     const logoutRes = await logoutPost(makeReq('/api/auth/logout', 'POST', okCookie))
     const afterLogout = await sessionGet(makeReq('/api/auth/session', 'GET', okCookie))

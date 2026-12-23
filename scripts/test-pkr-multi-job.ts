@@ -1,10 +1,9 @@
 // scripts/test-pkr-multi-job.ts — Test multi-job coordinator budget (hardwareConcurrency-1), queuing, target isolation, checkpoints, stop, and shard resume
 import assert from 'node:assert/strict'
-import { secp256k1 } from '@noble/curves/secp256k1.js'
+import { privateKeyToAddress } from 'viem/accounts'
 import {
   createMultiJobCoordinator,
   getDefaultWorkerBudget,
-  pointToEvmAddress,
   runPartialKeyRecoverySearch,
   type MultiJobCheckpoint,
   type MultiJobMatch,
@@ -13,10 +12,8 @@ import {
 } from '../lib/partial-key-recovery'
 import type { PartialKeyWorkerCommand } from '../lib/partial-key-recovery/worker'
 
-const deriveAddr = (privHex: string): string => {
-  const pt = secp256k1.Point.BASE.multiply(BigInt(`0x${privHex}`))
-  return pointToEvmAddress(pt)
-}
+const deriveAddr = (privHex: string): string =>
+  privateKeyToAddress(`0x${privHex}`)
 
 const createSyntheticWorker = (stats: { count: number; maxConcurrent: number; active: number }): Worker => {
   stats.count += 1

@@ -10,7 +10,7 @@ import { useTxPublicKeyResolver } from '@/components/vault/use-tx-public-key-res
 import {
   buildRecoveryHistoryRecord, clearSavedRecoveryProgress, computeSpeedEstimate,
   computeTemplateSignature, createRecoveryShards, detectAndNormalizePubKeyOrTx,
-  findContiguousBlankRange, isRecordResumable, isRunActiveElsewhereRecently,
+  findContiguousBlankRange, formatBlankPositionsHeader, isRecordResumable, isRunActiveElsewhereRecently,
   normalizeTargetAddressInput, parseKeyTemplate, selectRecoveryEngine, startPartialKeyRecoveryPool,
   type KeyGranularity, type PartialKeyRecoveryPoolHandle,
   type RecoveryEngineMode, type RecoveryHistoryRecord, type RecoveryHistoryStatus,
