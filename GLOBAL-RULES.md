@@ -27,9 +27,10 @@
 - Never write "production-ready" or "complete". List the remaining gaps instead.
 
 ## Reporting
-- Never report in chat. Create a NEW file in report/ every run; never overwrite.
-- Get the timestamp by running: date -u +%Y-%m-%dT%H-%M-%SZ
-  Filename = that timestamp + short name + "-report.md".
+- Never report in chat. Create a NEW file in a daily UTC subfolder every run; never overwrite and do not move legacy flat files in `report/`.
+- Create the folder and get the timestamp by running:
+  `mkdir -p report/$(date -u +%Y-%m-%d)` and `date -u +%Y-%m-%dT%H-%M-%SZ`
+  Path = `report/YYYY-MM-DD/<UTC-timestamp>-<topic>-report.md`.
 - Sections: What changed, Reused (existing files used), Changed, New, Literal evidence,
   Problems, Noticed (up to 3 weaknesses or improvement ideas seen in the code; do not
   act on them), Next step.

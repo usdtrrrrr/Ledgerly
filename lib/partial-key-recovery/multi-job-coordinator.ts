@@ -77,10 +77,10 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
     const addrRes = normalizeTargetAddressInput(job.targetAddress ?? '')
     const pubRes = normalizePublicKeyInput(job.targetPublicKey ?? '')
     const hasTarget = Boolean(addrRes.normalized || pubRes.normalized)
-    if (!parsed.isValid || !addrRes.isValid || !pubRes.isValid || !hasTarget) {
+    if (!parsed.isValid || !addrRes.isValid || !pubRes.isValid) {
       const st = setState(job.id, {
         status: 'error',
-        error: parsed.error ?? addrRes.error ?? pubRes.error ?? 'Target address or public key is required',
+        error: parsed.error ?? addrRes.error ?? pubRes.error ?? 'Invalid job configuration',
       })
       options.onJobDone?.(st)
       return false
@@ -98,6 +98,7 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
       workerCount: effectiveWorkers,
       targetAddress: addrRes.normalized || undefined,
       targetPublicKey: pubRes.normalized || undefined,
+      matchAddresses: hasTarget ? undefined : job.matchAddresses,
       savedOffsets: offsets,
       savedShards: job.savedShards?.length ? shards : undefined,
       blockClient,

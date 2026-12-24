@@ -155,6 +155,31 @@ const main = async (): Promise<void> => {
   assert.equal(mismatchSt?.match, null, 'Mismatched target job must finish with zero matches')
   console.log('PASS resume+stop+isolation: non-uniform stored shard ranges preserved, stop & target isolation verified')
 
+  // 4. Empty-target jobs: match against matchAddresses when provided, or scan cleanly when omitted
+  const emptyStats = { count: 0, maxConcurrent: 0, active: 0 }
+  const emptyMatches: MultiJobMatch[] = []
+  let emptyAllStates: readonly MultiJobState[] = []
+  await new Promise<void>((resolve) => {
+    const coord = createMultiJobCoordinator({
+      hardwareConcurrency: 3,
+      jobs: [
+        { id: 'job-empty-own', template: `${keyA.slice(0, 63)}_`, granularity: 'nibble', matchAddresses: [addrA] },
+        { id: 'job-empty-scan', template: `${keyB.slice(0, 63)}_`, granularity: 'nibble' },
+      ],
+      spawnWorker: () => createSyntheticWorker(emptyStats),
+      onMatch: (m) => emptyMatches.push(m),
+      onAllDone: (s) => { emptyAllStates = s; resolve() },
+    })
+    coord.start()
+  })
+  const emptyOwnSt = emptyAllStates.find((s) => s.id === 'job-empty-own')
+  const emptyScanSt = emptyAllStates.find((s) => s.id === 'job-empty-scan')
+  assert.equal(emptyOwnSt?.status, 'matched', 'Empty-target job with matchAddresses must match own wallet')
+  assert.equal(emptyMatches.find((m) => m.jobId === 'job-empty-own')?.derivedAddress.toLowerCase(), addrA.toLowerCase())
+  assert.equal(emptyScanSt?.status, 'finished', 'Empty-target job without matchAddresses must finish cleanly')
+  assert.equal(emptyScanSt?.match, null, 'Empty-target scan-only job must have no match')
+  console.log('PASS empty-target: matchAddresses matched & scan-only job finished cleanly')
+
   console.log('\nALL PKR MULTI-JOB COORDINATOR TESTS PASSED')
 }
 

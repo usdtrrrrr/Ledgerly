@@ -19,6 +19,7 @@ export interface PartialKeyMultiPairCardProps {
   readonly onStop: (id: string) => void
   readonly onResume: (id: string) => void
   readonly onRemove: (id: string) => void
+  readonly ownWalletCount?: number
 }
 
 const BADGE_BY_STATUS: Record<MultiJobStatus | 'idle', string> = {
@@ -32,19 +33,22 @@ const BADGE_BY_STATUS: Record<MultiJobStatus | 'idle', string> = {
 }
 
 export const PartialKeyMultiPairCard = ({
-  pair, state, hasCheckpoint, canRemove, onUpdate, onStart, onStop, onResume, onRemove,
+  pair, state, hasCheckpoint, canRemove, onUpdate, onStart, onStop, onResume, onRemove, ownWalletCount = 0,
 }: PartialKeyMultiPairCardProps): React.ReactElement => {
   const [showKey, setShowKey] = useState<boolean>(false)
   const parsed = useMemo(() => parseKeyTemplate(pair.template, pair.granularity), [pair.template, pair.granularity])
   const targetCheck = useMemo(() => {
     const t = pair.target.trim()
-    if (!t) return { ok: false, label: 'Target required', error: '' }
+    if (!t) {
+      const label = ownWalletCount > 0 ? `Optional (${ownWalletCount} own wallet${ownWalletCount === 1 ? '' : 's'})` : 'Optional (scan only)'
+      return { ok: true, label, error: '' }
+    }
     const addr = normalizeTargetAddressInput(t)
     if (addr.isValid && addr.kind === 'address') return { ok: true, label: 'EVM Address', error: '' }
     const sec = detectAndNormalizePubKeyOrTx(t)
     if (sec.isValid && sec.kind === 'public-key') return { ok: true, label: 'Public Key', error: '' }
     return { ok: false, label: 'Invalid', error: addr.error ?? sec.error ?? 'Enter EVM address or public key' }
-  }, [pair.target])
+  }, [pair.target, ownWalletCount])
 
   const status: MultiJobStatus | 'idle' = state?.status ?? 'idle'
   const isRunning = status === 'running' || status === 'queued'
@@ -97,7 +101,7 @@ export const PartialKeyMultiPairCard = ({
           <input
             type="text" value={pair.target} disabled={isRunning}
             onChange={(e) => onUpdate(pair.id, { target: e.target.value })}
-            placeholder="Target address (0x...) or compressed/uncompressed pubkey"
+            placeholder="Target address (0x...) or pubkey (optional)"
             aria-label={`${pair.label} target`}
             className="w-full min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded bg-slate-950 border border-slate-800 text-base md:text-xs font-mono text-slate-100 placeholder-slate-500"
           />

@@ -1,7 +1,7 @@
 // components/vault/use-partial-key-multi-jobs.ts — Multi-pair hook reusing createMultiJobCoordinator, remote templates, history, and recovery_blocks
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   buildRecoveryHistoryRecord, computeTemplateSignature, createMultiJobCoordinator,
   createRecoveryBlockClient, fetchRemoteRecoveryTemplate, getDefaultWorkerBudget,
@@ -10,6 +10,7 @@ import {
   type MultiJobMatch, type MultiJobState, type RecoveryHistoryRecord, type ShardRangeCheckpoint,
 } from '@/lib/partial-key-recovery'
 import { nowVietnamIsoString } from '@/lib/time-vn'
+import { useWalletStore } from '@/store/wallets'
 
 export interface MultiPairDraft {
   readonly id: string
@@ -26,6 +27,8 @@ const makePairId = (): string => `pkr-pair-${Date.now()}-${Math.random().toStrin
 
 export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
   const budget = getDefaultWorkerBudget(hardwareConcurrency)
+  const wallets = useWalletStore((s) => s.wallets)
+  const ownEvmAddresses = useMemo(() => wallets.filter((w) => w.address.startsWith('0x')).map((w) => w.address.toLowerCase()), [wallets])
   const [pairs, setPairs] = useState<MultiPairDraft[]>([
     { id: 'pkr-pair-initial-1', label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', templateSynced: null },
   ])
@@ -67,15 +70,15 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
     await pushRemoteRecoveryHistory(rec)
   }, [])
 
-  const toDefinition = (p: MultiPairDraft): MultiJobDefinition => {
+  const toDefinition = useCallback((p: MultiPairDraft): MultiJobDefinition => {
     const trimmed = p.target.trim()
     const isPub = /^(?:0x)?(?:02|03)[0-9a-fA-F]{64}$/.test(trimmed) || /^(?:0x)?04[0-9a-fA-F]{128}$/.test(trimmed)
     return {
       id: p.id, template: p.template, granularity: p.granularity,
-      ...(isPub ? { targetPublicKey: trimmed } : { targetAddress: trimmed }),
+      ...(trimmed ? (isPub ? { targetPublicKey: trimmed } : { targetAddress: trimmed }) : ownEvmAddresses.length > 0 ? { matchAddresses: ownEvmAddresses } : {}),
       ...(p.savedShards?.length ? { savedShards: p.savedShards } : {}),
     }
-  }
+  }, [ownEvmAddresses])
 
   const runCoordinator = useCallback((subset: readonly MultiPairDraft[], isMaster: boolean): void => {
     const byId = new Map(subset.map((p) => [p.id, p]))
@@ -110,7 +113,7 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
     else { for (const p of subset) { coordinatorsRef.current.get(p.id)?.stopAll(); coordinatorsRef.current.set(p.id, coord) } }
     for (const p of subset) void persistPairMeta(p)
     coord.start()
-  }, [budget, persistPairMeta, stopAll])
+  }, [budget, persistPairMeta, stopAll, toDefinition])
 
   const addPair = (): void => {
     setPairs((prev) => [
@@ -153,7 +156,7 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
   }
 
   return {
-    budget, pairs, jobStates, savedCheckpoints, isAllRunning, notice,
+    budget, ownWalletCount: ownEvmAddresses.length, pairs, jobStates, savedCheckpoints, isAllRunning, notice,
     addPair, updatePair, removePair, startPair, stopPair, startAll, stopAll, resumePair,
   }
 }

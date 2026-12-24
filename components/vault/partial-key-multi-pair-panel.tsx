@@ -5,6 +5,7 @@ import React from 'react'
 import { Cpu, Layers, Play, Plus, Square } from 'lucide-react'
 import { PartialKeyMultiPairCard } from '@/components/vault/partial-key-multi-pair-card'
 import { usePartialKeyMultiJobs } from '@/components/vault/use-partial-key-multi-jobs'
+import { detectAndNormalizePubKeyOrTx, normalizeTargetAddressInput, parseKeyTemplate } from '@/lib/partial-key-recovery'
 
 export interface PartialKeyMultiPairPanelProps {
   readonly hardwareConcurrency?: number
@@ -20,7 +21,15 @@ export const PartialKeyMultiPairPanel = ({
     (sum, p) => (mj.jobStates[p.id]?.status === 'running' ? sum + (mj.jobStates[p.id]?.workerCount ?? 0) : sum),
     0,
   )
-  const canStartAll = mj.pairs.length > 0 && mj.pairs.every((p) => p.target.trim().length > 0)
+  const canStartAll = mj.pairs.length > 0 && mj.pairs.every((p) => {
+    if (!parseKeyTemplate(p.template, p.granularity).isValid) return false
+    const t = p.target.trim()
+    if (!t) return true
+    const addr = normalizeTargetAddressInput(t)
+    if (addr.isValid && addr.kind === 'address') return true
+    const sec = detectAndNormalizePubKeyOrTx(t)
+    return sec.isValid && sec.kind === 'public-key'
+  })
 
   return (
     <section
@@ -92,6 +101,7 @@ export const PartialKeyMultiPairPanel = ({
             onStop={mj.stopPair}
             onResume={(id) => { void mj.resumePair(id) }}
             onRemove={mj.removePair}
+            ownWalletCount={mj.ownWalletCount}
           />
         ))}
       </div>

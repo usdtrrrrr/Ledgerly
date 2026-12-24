@@ -13,6 +13,7 @@ export interface MultiJobDefinition {
   readonly granularity: KeyGranularity
   readonly targetAddress?: string
   readonly targetPublicKey?: string
+  readonly matchAddresses?: readonly string[]
   readonly savedShards?: readonly ShardRangeCheckpoint[]
 }
 

@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-24T07-43-53Z` (app version `0.1.33` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-24T08-45-00Z` (app version `0.1.35` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -22,7 +22,7 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/` | 323 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
 | `docs/` | 1 | Self-hosting guide (`docs/SETUP.md`) |
 | `scripts/` | 117 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
-| `report/` | 58+ | Append-only timestamped run reports |
+| `report/` | 82 legacy + `YYYY-MM-DD/` | Append-only timestamped run reports (82 legacy flat files + daily UTC subfolders `report/YYYY-MM-DD/` for new runs) |
 | `public/` | 10 | Static image assets under `public/assets/aistudio/` |
 | Root files | 16 | `GLOBAL-RULES.md`, `RULES.md`, `README.md`, `package.json`, `bun.lock`, `next.config.ts`, `middleware.ts`, `tsconfig.json`, `eslint.config.mjs`, `.eslintrc.json`, `postcss.config.mjs`, `netlify.toml`, `metadata.json`, `.env.example`, `.gitignore`, `next-env.d.ts` |
 
@@ -47,7 +47,7 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/vanity-positions/` | 6 | Position feasibility checks, smart scoring, pattern construction |
 | `lib/wordlist-sequential/` | 6 | Deterministic sequential/permuted Feistel cursor, sharding, weak-pattern stream |
 
-Root `lib/` modules cover crypto/derivation (`bip39.ts`, `derive.ts`, `derive-verify.ts`, `btc.ts`, `secp256k1-key.ts`, `safe-wallet.ts`, `vault.ts`), vanity engines (`vanity-*.ts`), wallet analytics (`wallet-analytics-*.ts`), RPC/explorer/balances (`rpc*.ts`, `balance-fetcher.ts`, `explorer-proxy.ts`, `activity-*.ts`), markets (`market-*.ts`, `indicators.ts`, `macro-data.ts`), sync/export (`sync.ts`, `bulk-*.ts`, `backup.ts`, `csv-export.ts`, `batch-export.ts`), and utilities (`time-vn.ts`, `vietnam-time.ts`, `app-version.ts`, `update-detection.ts`, `ai-redactor.ts`, `utils.ts`).
+Root `lib/` modules cover crypto/derivation (`bip39.ts`, `derive.ts`, `derive-verify.ts`, `btc.ts`, `secp256k1-key.ts`, `safe-wallet.ts`, `vault.ts`), vanity engines (`vanity-*.ts`, incl. `vanity-exclusions.ts` pure exclusion validator & fast-path matcher), wallet analytics (`wallet-analytics-*.ts`), RPC/explorer/balances (`rpc*.ts`, `balance-fetcher.ts`, `explorer-proxy.ts`, `activity-*.ts`), markets (`market-*.ts`, `indicators.ts`, `macro-data.ts`), sync/export (`sync.ts`, `bulk-*.ts`, `backup.ts`, `csv-export.ts`, `batch-export.ts`), and utilities (`time-vn.ts`, `vietnam-time.ts`, `app-version.ts`, `update-detection.ts`, `ai-redactor.ts`, `utils.ts`).
 
 ## 3. Pages & Routes
 
@@ -168,7 +168,7 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 - **File size (`RULES.md §3`)**: New modules <=200 code lines; components 80–150 lines; API routes <100 lines. Put new logic in focused helper modules instead of growing oversized files (`store/wallets.ts`, etc.).
 - **Type safety (`RULES.md §8`)**: TypeScript strict; no `any`, no `@ts-ignore`, avoid `as` casts (use type guards and Zod).
 - **Secrets & DB (`RULES.md §5–6`)**: Route all `wallet_addresses` writes through `writeWalletAddressRecord()`. Never include private keys/seeds/WIF in `/api/addresses*`, `/api/vanity/*`, logs, URLs, or RPC payloads. Use stable `userId` scoping (`resolveVanityPresetUserScope` / `validateSessionToken`), never raw per-device session cookies. Env vars stay server-only except explicit `NEXT_PUBLIC_*` build metadata.
-- **Verification & versioning (`RULES.md §9–10`, `GLOBAL-RULES.md`)**: Bump `package.json` patch version for code/UI/config changes (docs/reports/offline scripts exempt). Run `typecheck`, `lint`, and `build`; save a new timestamped report in `report/` every run; update `STATE.md` every run.
+- **Verification & versioning (`RULES.md §9–10`, `GLOBAL-RULES.md`)**: Bump `package.json` patch version for code/UI/config changes (docs/reports/offline scripts exempt). Run `typecheck`, `lint`, and `build`; create daily subfolder `mkdir -p report/$(date -u +%Y-%m-%d)` and save a new timestamped report `report/YYYY-MM-DD/<UTC-timestamp>-<topic>-report.md` every run (no overwrite; 82 legacy flat files stay in `report/`); update `STATE.md` every run.
 - **UI**: Tailwind CSS utilities, `lucide-react` icons, `motion/react` animations, `min-h-[44px]` touch targets and `text-base` inputs on mobile, max 4Hz UI updates from worker loops.
 
 ---

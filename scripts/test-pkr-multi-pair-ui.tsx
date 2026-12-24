@@ -39,12 +39,32 @@ const run = async (): Promise<void> => {
     const tgt2 = host.querySelector('input[aria-label="Pair #2 target"]') as HTMLInputElement
     await act(async () => {
       triggerReactInputChange(tpl1, TPL)
-      triggerReactInputChange(tgt1, ADDR_1)
       triggerReactInputChange(tpl2, TPL)
+    })
+
+    const getStartAllBtn = (): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('Start all'))
+    const getPairStartBtn = (index: number): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll('[data-pair-id]')[index].querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Start')
+
+    assert.ok(host.textContent?.includes('Optional ('), 'Empty target must show Optional label')
+    assert.ok(getPairStartBtn(0) && !getPairStartBtn(0)?.disabled, 'Pair #1 Start must stay enabled when target is empty')
+    assert.ok(getStartAllBtn() && !getStartAllBtn()?.disabled, 'Start all must stay enabled when targets are empty')
+    console.log('PASS empty-target UI: Optional label shown, Start & Start all enabled')
+
+    await act(async () => {
+      triggerReactInputChange(tgt1, 'not-an-address')
+    })
+    assert.ok(getPairStartBtn(0)?.disabled, 'Pair #1 Start must disable for invalid non-empty target')
+    assert.ok(getStartAllBtn()?.disabled, 'Start all must disable when any pair has an invalid non-empty target')
+    console.log('PASS invalid-target UI: Start & Start all disabled for malformed non-empty target')
+
+    await act(async () => {
+      triggerReactInputChange(tgt1, ADDR_1)
       triggerReactInputChange(tgt2, ADDR_2)
     })
 
-    const startAllBtn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('Start all'))
+    const startAllBtn = getStartAllBtn()
     assert.ok(startAllBtn instanceof HTMLButtonElement && !startAllBtn.disabled, 'Start all must enable with valid pairs')
     await act(async () => { startAllBtn.click() })
 
