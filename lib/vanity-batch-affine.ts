@@ -83,33 +83,53 @@ export const computeAnchorPointForBase = (baseScalar: bigint, offset: number): A
   return { x: pt.x, y: pt.y }
 }
 
-export const stepAffineBatch256 = (
+export type SecpProjectivePoint = typeof BASE_POINT
+
+export const buildNormalizedAffineTable = (points: SecpProjectivePoint[]): AffinePoint[] =>
+  secp256k1.ProjectivePoint.normalizeZ(points).map((pt) => {
+    const aff = pt.toAffine()
+    return { x: aff.x, y: aff.y }
+  })
+
+export const addAffinePoints = (a: AffinePoint | null, b: AffinePoint | null): AffinePoint | null => {
+  if (!a) return b
+  if (!b) return a
+  const sum = secp256k1.ProjectivePoint.fromAffine(a).add(secp256k1.ProjectivePoint.fromAffine(b))
+  if (sum.equals(secp256k1.ProjectivePoint.ZERO)) return null
+  const aff = sum.toAffine()
+  return { x: aff.x, y: aff.y }
+}
+
+export const stepAffineTableBatch = (
   anchor: AffinePoint | null,
+  table: ReadonlyArray<AffinePoint>,
+  count: number,
   denoms: bigint[],
   outX: bigint[],
-  outY: bigint[]
+  outY: bigint[],
+  tableOffset = 0,
 ): AffinePoint => {
   if (!anchor) {
-    for (let i = 0; i < BATCH_INVERSION_SIZE; i += 1) {
-      const g = GENERATOR_AFFINE_TABLE[i]
+    for (let i = 0; i < count; i += 1) {
+      const g = table[tableOffset + i]
       outX[i] = g.x
       outY[i] = g.y
     }
-    const last = GENERATOR_AFFINE_TABLE[BATCH_INVERSION_SIZE - 1]
+    const last = table[tableOffset + count - 1]
     return { x: last.x, y: last.y }
   }
 
   const x0 = anchor.x
   const y0 = anchor.y
 
-  for (let i = 0; i < BATCH_INVERSION_SIZE; i += 1) {
-    denoms[i] = Fp.sub(GENERATOR_AFFINE_TABLE[i].x, x0)
+  for (let i = 0; i < count; i += 1) {
+    denoms[i] = Fp.sub(table[tableOffset + i].x, x0)
   }
 
-  const invs = Fp.invertBatch(denoms)
+  const invs = Fp.invertBatch(count === denoms.length ? denoms : denoms.slice(0, count))
 
-  for (let i = 0; i < BATCH_INVERSION_SIZE; i += 1) {
-    const g = GENERATOR_AFFINE_TABLE[i]
+  for (let i = 0; i < count; i += 1) {
+    const g = table[tableOffset + i]
     const inv = invs[i]
     if (!inv) {
       const sum = secp256k1.ProjectivePoint.fromAffine(anchor)
@@ -127,7 +147,14 @@ export const stepAffineBatch256 = (
   }
 
   return {
-    x: outX[BATCH_INVERSION_SIZE - 1],
-    y: outY[BATCH_INVERSION_SIZE - 1],
+    x: outX[count - 1],
+    y: outY[count - 1],
   }
 }
+
+export const stepAffineBatch256 = (
+  anchor: AffinePoint | null,
+  denoms: bigint[],
+  outX: bigint[],
+  outY: bigint[],
+): AffinePoint => stepAffineTableBatch(anchor, GENERATOR_AFFINE_TABLE, BATCH_INVERSION_SIZE, denoms, outX, outY, 0)

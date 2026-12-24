@@ -14,7 +14,7 @@ import type {
   PartialKeyWorkerStartKangarooCmd,
 } from './worker-types'
 
-const BATCH_SIZE = 2048
+const BATCH_SIZE = 4096
 const PROGRESS_INTERVAL_MS = 250
 const MAX_MESSAGES_PER_SEC_CAP = 4
 
