@@ -4,6 +4,7 @@ import { verifyCsrfOrigin } from '@/lib/auth/cookie-policy'
 import { authenticateSecretRoute } from '@/lib/auth/secret-auth'
 import { SITE_OWNER_USER_ID } from '@/lib/auth/session'
 import { getRecoveryHistoryCollection, type RecoveryHistoryDocument } from '@/lib/db/mongo'
+import { deleteRecoveryBlocksByRunId, deleteRecoveryBlocksByUser } from '@/lib/db/recovery-blocks-db'
 import { deleteRecoveryTemplateByRunId, deleteRecoveryTemplatesByUser } from '@/lib/db/recovery-templates-db'
 import {
   filterRecoveryHistory,
@@ -192,14 +193,20 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
     const scopeFilter = buildReadFilter(scope)
     if (all) {
       await col.deleteMany(scopeFilter)
-      await deleteRecoveryTemplatesByUser(scope.writeUserId)
+      await Promise.all([
+        deleteRecoveryTemplatesByUser(scope.writeUserId),
+        deleteRecoveryBlocksByUser(scope.writeUserId),
+      ])
       return NextResponse.json({ ok: true })
     }
     if (!id || !/^[a-zA-Z0-9._-]{1,80}$/.test(id)) {
       return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
     }
     await col.deleteMany({ ...scopeFilter, id })
-    await deleteRecoveryTemplateByRunId(scope.writeUserId, id)
+    await Promise.all([
+      deleteRecoveryTemplateByRunId(scope.writeUserId, id),
+      deleteRecoveryBlocksByRunId(scope.writeUserId, id),
+    ])
     return NextResponse.json({ ok: true })
   } catch {
     return NextResponse.json({ error: 'Failed to delete recovery history', offline: true }, { status: 503 })

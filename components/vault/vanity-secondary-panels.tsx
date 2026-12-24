@@ -1,7 +1,6 @@
 // components/vault/vanity-secondary-panels.tsx — Quick Start, Presets & History, and Diagnostics tab panels for Vanity generator
 'use client'
 
-import { PartialKeyRecoveryPanel } from '@/components/vault/partial-key-recovery-panel'
 import { VanityBenchmarkPanel } from '@/components/vault/vanity-benchmark-panel'
 import { VanityDesignWizard } from '@/components/vault/vanity-design-wizard'
 import { VanityHistoryTab } from '@/components/vault/vanity-history-tab'
@@ -64,17 +63,6 @@ export const VanitySecondaryPanels = (p: VanitySecondaryPanelsProps): React.Reac
           seedScanMode={p.seedScanMode}
           seedWordCount={p.seedWordCount}
           disabled={p.isRunning}
-        />
-      </div>
-    )
-  }
-  if (p.activeTab === 'partial-key-recovery') {
-    return (
-      <div className="space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-4">
-        <PartialKeyRecoveryPanel
-          defaultWorkerCount={p.workerCount}
-          autoSaveMatches={p.autoSaveMatches}
-          getLiveAutoSaveToggle={p.getLiveAutoSaveToggle}
         />
       </div>
     )

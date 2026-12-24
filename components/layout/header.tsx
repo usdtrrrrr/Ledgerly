@@ -24,7 +24,7 @@ export const Header = (): React.ReactElement => {
   const [ethTicker, setEthTicker] = useState<{ price: number; change24h: number } | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false)
-  const [visibleNavCount, setVisibleNavCount] = useState<number>(9)
+  const [visibleNavCount, setVisibleNavCount] = useState<number>(10)
   const [showGasChip, setShowGasChip] = useState<boolean>(true)
   const [showEthChip, setShowEthChip] = useState<boolean>(true)
 
@@ -40,7 +40,8 @@ export const Header = (): React.ReactElement => {
       { label: 'Safe Wizard', href: '/safe-wallet', active: pathname.startsWith('/safe-wallet') },
       { label: 'Wordlist', href: '/wordlist', active: pathname.startsWith('/wordlist') },
       { label: 'Vanity', href: '/vanity', active: pathname.startsWith('/vanity') },
-      { label: 'Recover', href: '/recover', active: pathname.startsWith('/recover') },
+      { label: 'Recover', href: '/recover', active: pathname === '/recover' },
+      { label: 'Partial Key', href: '/recover/partial-key', active: pathname.startsWith('/recover/partial-key') },
       { label: 'Settings', href: '/settings', active: pathname.startsWith('/settings') },
     ],
     [pathname]

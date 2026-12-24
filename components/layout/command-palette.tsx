@@ -25,6 +25,7 @@ const APP_PAGES: PaletteItem[] = [
   { id: 'page-wordlist', category: 'Page', title: 'Wordlist Batch Generator', subtitle: 'WebCrypto PBKDF2-SHA512 concurrent worker seed generator', href: '/wordlist' },
   { id: 'page-vanity', category: 'Page', title: 'Vanity Address Generator', subtitle: 'Montgomery batch-inversion secp256k1 vanity worker', href: '/vanity' },
   { id: 'page-recover', category: 'Page', title: 'Seed Phrase Recovery', subtitle: 'Reconstruct missing BIP-39 words', href: '/recover' },
+  { id: 'page-recover-partial-key', category: 'Page', title: 'Partial Key Recovery', subtitle: 'Recover missing EVM private key hex characters & multi-pair queue', href: '/recover/partial-key' },
   { id: 'page-settings', category: 'Page', title: 'Settings & Backup', subtitle: 'RPC endpoints, custom chains, tokens & encrypted vault backup', href: '/settings' },
 ]
 

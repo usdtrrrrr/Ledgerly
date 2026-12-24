@@ -1,9 +1,10 @@
-// components/vault/vanity-section-tabs.tsx — Navigation tabs for Vanity Generator (Search, Quick Start, Presets & History, Diagnostics)
+// components/vault/vanity-section-tabs.tsx — Navigation tabs for Vanity Generator plus link to dedicated /recover/partial-key page
 'use client'
 
+import Link from 'next/link'
 import { Activity, Bookmark, Compass, KeyRound, Search } from 'lucide-react'
 
-export type VanitySectionTab = 'search' | 'quick-start' | 'presets-history' | 'diagnostics' | 'partial-key-recovery'
+export type VanitySectionTab = 'search' | 'quick-start' | 'presets-history' | 'diagnostics'
 
 export interface VanitySectionTabsProps {
   activeTab: VanitySectionTab
@@ -45,14 +46,13 @@ export const VanitySectionTabs = ({
         <Activity className="w-3.5 h-3.5 shrink-0" />
         <span className="truncate">4. Diagnostics</span>
       </button>
-      <button
-        type="button"
-        onClick={() => onSelectTab('partial-key-recovery')}
-        className={`col-span-2 sm:col-span-1 ${tabClass('partial-key-recovery')}`}
+      <Link
+        href="/recover/partial-key"
+        className="col-span-2 sm:col-span-1 inline-flex items-center justify-center sm:justify-start gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 bg-slate-900/70 text-sky-300 border border-sky-500/40 hover:bg-slate-800"
       >
         <KeyRound className="w-3.5 h-3.5 shrink-0" />
-        <span className="truncate">5. Key Recovery</span>
-      </button>
+        <span className="truncate">Key Recovery</span>
+      </Link>
     </div>
   )
 }

@@ -187,12 +187,15 @@ export { pushRecoveryBsgsProgress } from './worker-log'
 export type { RecoveryBsgsMeta } from './history-types'
 
 export {
+  diffAddressWithTarget,
   diffFillInChars,
   formatBlankPositionsHeader,
   formatElapsedLabel,
   formatSampleTimeText,
   RECOVERY_SAVE_STATE_LABEL,
+  type AddressTargetDiff,
   type FillInCharDiff,
+  type TargetCharHighlight,
 } from './sample-format'
 
 export {
@@ -239,3 +242,14 @@ export {
   saveRemoteRecoveryTemplate,
   type RemoteRecoveryTemplate,
 } from './template-sync'
+
+export {
+  createDynamicBlockTracker,
+  createRecoveryBlockClient,
+  RECOVERY_BLOCK_SIZE,
+  type CreateRecoveryBlockClientOptions,
+  type DynamicBlockTracker,
+  type RecoveryBlockClaimOutcome,
+  type RecoveryBlockClient,
+  type RecoveryBlockRange,
+} from './block-sync'

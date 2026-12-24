@@ -134,7 +134,14 @@ export const PartialKeyRecoveryActivityLog = ({
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         {snapshot.workers.map((w) => (
-          <PartialKeyRecoveryWorkerCard key={w.workerId} worker={w} blankPositionsLabel={snapshot.blankPositionsLabel} isExpanded={expandedWorkerId === w.workerId} onToggleExpand={handleToggleWorker} />
+          <PartialKeyRecoveryWorkerCard
+            key={w.workerId}
+            worker={w}
+            blankPositionsLabel={snapshot.blankPositionsLabel}
+            targetAddress={snapshot.targetAddress}
+            isExpanded={expandedWorkerId === w.workerId}
+            onToggleExpand={handleToggleWorker}
+          />
         ))}
       </div>
     </section>

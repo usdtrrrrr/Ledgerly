@@ -10,6 +10,7 @@ const run = async (): Promise<void> => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
   Reflect.set(globalThis, 'React', React)
   const dom = setupHappyDomEnv({ width: 390, height: 844 })
+  Reflect.set(globalThis, 'self', globalThis)
   const [{ createRoot }, { VanitySectionTabs }, { PartialKeyRecoveryPanel }, { PartialKeyRecoveryMatchCard }] = await Promise.all([
     import('react-dom/client'),
     import('../components/vault/vanity-section-tabs'),
@@ -28,12 +29,12 @@ const run = async (): Promise<void> => {
         <VanitySectionTabs activeTab="search" patternCount={3} presetCount={1} historyCount={2} onSelectTab={(t) => { selectedTab = t }} />,
       )
     })
-    const keyTabBtn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('Key Recovery'))
-    assert.ok(keyTabBtn, 'Key Recovery tab button must render')
-    assert.ok(keyTabBtn.className.includes('min-h-[44px]'), 'Tab tap target >= 44px on mobile')
-    await act(async () => { keyTabBtn.click() })
-    assert.equal(selectedTab, 'partial-key-recovery')
-    console.log('PASS case 1: Partial Key Recovery appears as a dedicated tab outside Vanity pattern list')
+    const keyTabLink = Array.from(host.querySelectorAll('a')).find((a) => a.textContent?.includes('Key Recovery'))
+    assert.ok(keyTabLink, 'Key Recovery link must render')
+    assert.equal(keyTabLink.getAttribute('href'), '/recover/partial-key')
+    assert.ok(keyTabLink.className.includes('min-h-[44px]'), 'Link tap target >= 44px on mobile')
+    assert.equal(selectedTab, 'search')
+    console.log('PASS case 1: Partial Key Recovery links directly to /recover/partial-key outside Vanity pattern list')
 
     await act(async () => { root.render(<PartialKeyRecoveryPanel defaultWorkerCount={2} />) })
     const slotButtons = Array.from(host.querySelectorAll('button[aria-label^="Slot "]'))

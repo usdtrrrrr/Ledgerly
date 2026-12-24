@@ -106,29 +106,69 @@ const run = async (): Promise<void> => {
     })
     assert.ok(host.textContent?.includes('Blanks: pos 60–63'), 'ActivityLog header must list blank positions')
 
+    // Verify diffAddressWithTarget (case-insensitive, excludes 0x, 3+ prefix/suffix strong runs)
+    const sampleHex = scat.sample.address.slice(2)
+    const craftedTarget = `0x${sampleHex.slice(0, 4).toUpperCase()}${'0'.repeat(33)}${sampleHex.slice(-3).toUpperCase()}`
+    const addrDiff = pkr.diffAddressWithTarget(scat.sample.address, craftedTarget)
+    assert.ok(addrDiff, 'Expected non-null address diff')
+    assert.ok(addrDiff.prefixRunLen >= 4, 'Prefix run length must be >= 4 (case-insensitive)')
+    assert.ok(addrDiff.suffixRunLen >= 3, 'Suffix run length must be >= 3 (case-insensitive)')
+    assert.ok(addrDiff.matchCount >= 7)
+
+    pkr.resetRecoveryLogForRun(
+      logState,
+      pkr.createRecoveryShards(contig.parsed.totalCombinations, 1),
+      contig.parsed.totalCombinations,
+      'linear',
+      0,
+      pkr.formatBlankPositionsHeader(contig.parsed.slots),
+      craftedTarget,
+    )
+    pkr.pushRecoveryShardProgress(
+      logState, 0, 1, BigInt(1), 1000,
+      { totalTested: 1, keysPerSec: 1000, elapsedMs: 100, etaSeconds: 10 },
+      { address: contig.sample.address, offset: '0', timeMs: 1700000000000, fillIn: '0000' },
+    )
+    pkr.pushRecoveryShardProgress(
+      logState, 0, 2, BigInt(2), 1000,
+      { totalTested: 2, keysPerSec: 1000, elapsedMs: 200, etaSeconds: 10 },
+      { address: scat.sample.address, offset: '1', timeMs: 1700000000250, fillIn: '00a1' },
+    )
+    const snapTargeted = pkr.forceRecoveryLogSnapshot(logState, 1500)
+
     await act(async () => {
       root.render(
         <PartialKeyRecoveryWorkerCard
-          worker={snap.workers[0]}
-          blankPositionsLabel={snap.blankPositionsLabel}
+          worker={snapTargeted.workers[0]}
+          blankPositionsLabel={snapTargeted.blankPositionsLabel}
+          targetAddress={snapTargeted.targetAddress}
           isExpanded={true}
           onToggleExpand={() => {}}
         />,
       )
     })
     assert.ok(host.textContent?.includes('Blanks: pos 60–63'), 'Expanded header must list blank positions')
-    const newestRow = host.querySelector('[data-sample-id="2"]')
+    const newestId = snapTargeted.workers[0].lastEvent?.id
+    const newestRow = host.querySelector(`[data-sample-id="${newestId}"]`)
     assert.ok(newestRow, 'Newest row must render')
     const changedSpans = newestRow.querySelectorAll('[data-changed="true"]')
     assert.equal(changedSpans.length, 2, '00a1 vs 0000 must highlight 2 changed chars (a, 1)')
     assert.equal(Array.from(changedSpans).map((el) => el.textContent).join(''), 'a1')
 
+    // Full address always visible without truncation
+    assert.ok(newestRow.textContent?.includes(scat.sample.address), 'Full derived address must render directly in row')
+    const strongSpans = newestRow.querySelectorAll('[data-strong-run="true"]')
+    assert.ok(strongSpans.length >= 7, 'Prefix/suffix 3+ runs must render strong animated spans')
+    assert.ok(strongSpans[0].className.includes('motion-safe:animate-pulse'), 'Strong run uses motion-safe animation')
+    assert.ok(strongSpans[0].className.includes('motion-reduce:animate-none'), 'Strong run respects reduced motion')
+    const badge = newestRow.querySelector('[data-match-count]')
+    assert.ok(badge && badge.textContent?.includes(`${addrDiff.matchCount}/40 match`), 'Match count badge must render')
+
     const addrBtn = newestRow.querySelector('button[aria-label^="Copy full address"]')
     assert.ok(addrBtn instanceof HTMLButtonElement)
     await act(async () => { addrBtn.click() })
     assert.equal(copiedText, scat.sample.address, 'Tap/copy must copy full derived address')
-    assert.ok(newestRow.textContent?.includes(scat.sample.address), 'Tap must reveal full derived address')
-    console.log('PASS UI: blank positions header, changed char highlights, 4Hz cap, and tap/copy full address verified')
+    console.log(`PASS UI: full address, ${addrDiff.matchCount}/40 match badge, prefix=${addrDiff.prefixRunLen}/suffix=${addrDiff.suffixRunLen} strong animated runs, reduced-motion, 4Hz cap, and tap/copy verified`)
 
     // Verify memory-only: no persistence, sync, or console calls
     const checkedFiles = [

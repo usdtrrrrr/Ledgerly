@@ -91,6 +91,7 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
     usedWorkers += effectiveWorkers
     const perShardTested = shards.map(() => 0)
 
+    const blockClient = options.blockClientFactory?.(job, parsed.totalCombinations) ?? undefined
     const handle = startPartialKeyRecoveryPool({
       template: parsed.normalizedTemplate,
       granularity: job.granularity,
@@ -99,6 +100,7 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
       targetPublicKey: pubRes.normalized || undefined,
       savedOffsets: offsets,
       savedShards: job.savedShards?.length ? shards : undefined,
+      blockClient,
       spawnWorker: options.spawnWorker,
       onProgress: (si, sTested, off) => {
         perShardTested[si] = sTested
@@ -163,7 +165,8 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
     const qIdx = queue.findIndex((j) => j.id === jobId)
     if (qIdx >= 0) {
       queue.splice(qIdx, 1)
-      options.onJobDone?.(setState(jobId, { status: 'stopped' }))
+      const st = setState(jobId, { status: 'stopped' })
+      options.onJobDone?.(st)
       emitUpdate()
       maybeFinishAll()
       return

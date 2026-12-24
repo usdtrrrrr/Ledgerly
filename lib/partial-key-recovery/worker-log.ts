@@ -62,6 +62,7 @@ export const buildRecoveryLogSnapshot = (state: RecoveryWorkerLogState): Recover
     bsgsPhase: state.bsgsPhase, bsgsBabyBuilt: state.bsgsBabyBuilt, bsgsBabyTotal: state.bsgsBabyTotal,
     bsgsGiantDone: state.bsgsGiantDone, bsgsMaxGiant: state.bsgsMaxGiant, bsgsEstMemoryKb: state.bsgsEstMemoryKb,
     blankPositionsLabel: state.blankPositionsLabel,
+    ...(state.targetAddress ? { targetAddress: state.targetAddress } : {}),
   }
 }
 
@@ -85,10 +86,12 @@ export const createRecoveryLogState = (shards: readonly KeyRecoveryShard[], tota
 }
 
 export const syncIdleRecoveryShards = (
-  state: RecoveryWorkerLogState, shards: readonly KeyRecoveryShard[], totalCombinations: bigint, blankPositionsLabel?: string,
+  state: RecoveryWorkerLogState, shards: readonly KeyRecoveryShard[], totalCombinations: bigint,
+  blankPositionsLabel?: string, targetAddress?: string,
 ): RecoveryWorkerLogSnapshot => {
   state.totalCombinations = totalCombinations
   if (blankPositionsLabel !== undefined) state.blankPositionsLabel = blankPositionsLabel
+  if (targetAddress !== undefined) state.targetAddress = targetAddress || undefined
   state.slots = shards.map(createSlot)
   state.lastSnapshot = buildRecoveryLogSnapshot(state)
   return state.lastSnapshot
@@ -96,13 +99,15 @@ export const syncIdleRecoveryShards = (
 
 export const resetRecoveryLogForRun = (
   state: RecoveryWorkerLogState, shards: readonly KeyRecoveryShard[], totalCombinations: bigint,
-  engineMode: 'linear' | 'bsgs' | 'kangaroo' = 'linear', kangarooExpectedSteps = 0, blankPositionsLabel?: string,
+  engineMode: 'linear' | 'bsgs' | 'kangaroo' = 'linear', kangarooExpectedSteps = 0,
+  blankPositionsLabel?: string, targetAddress?: string,
 ): RecoveryWorkerLogSnapshot => {
   state.runStatus = 'running'; state.engineMode = engineMode; state.kangarooDpCount = 0
   state.kangarooExpectedSteps = kangarooExpectedSteps; state.totalCombinations = totalCombinations; state.totalTested = 0
   state.bsgsPhase = 'baby'; state.bsgsBabyBuilt = 0; state.bsgsBabyTotal = 0; state.bsgsGiantDone = 0; state.bsgsMaxGiant = 0; state.bsgsEstMemoryKb = 0
   state.keysPerSec = 0; state.etaSeconds = 0; state.elapsedMs = 0; state.matchCount = 0; state.recentMatches = []
   if (blankPositionsLabel !== undefined) state.blankPositionsLabel = blankPositionsLabel
+  if (targetAddress !== undefined) state.targetAddress = targetAddress || undefined
   state.lastEmitMs = -PKR_LOG_INTERVAL_MS; state.slots = shards.map(createSlot)
   state.lastSnapshot = buildRecoveryLogSnapshot(state)
   return state.lastSnapshot

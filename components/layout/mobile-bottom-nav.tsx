@@ -147,13 +147,26 @@ export const MobileBottomNav = (): React.ReactElement => {
                   href="/recover"
                   onClick={() => setActiveSheet(null)}
                   className={`flex items-center gap-2.5 min-h-[44px] p-3 rounded-xl border text-xs font-semibold transition-colors ${
-                    pathname.startsWith('/recover')
+                    pathname === '/recover'
                       ? 'bg-sky-500/15 border-sky-500/50 text-sky-300'
                       : 'bg-slate-950/80 border-slate-800 text-slate-200 hover:bg-slate-800'
                   }`}
                 >
                   <KeyRound className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Recover</span>
+                </Link>
+
+                <Link
+                  href="/recover/partial-key"
+                  onClick={() => setActiveSheet(null)}
+                  className={`flex items-center gap-2.5 min-h-[44px] p-3 rounded-xl border text-xs font-semibold transition-colors ${
+                    pathname.startsWith('/recover/partial-key')
+                      ? 'bg-sky-500/15 border-sky-500/50 text-sky-300'
+                      : 'bg-slate-950/80 border-slate-800 text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <KeyRound className="w-4 h-4 text-sky-400 shrink-0" />
+                  <span>Partial Key</span>
                 </Link>
 
                 <Link

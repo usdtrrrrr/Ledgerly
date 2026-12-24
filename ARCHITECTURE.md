@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-24T04-23-59Z` (app version `0.1.29` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-24T06-59-25Z` (app version `0.1.31` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -11,17 +11,17 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 
 | Path | Files | Responsibility |
 | --- | ---: | --- |
-| `app/` | 49 | Next.js App Router pages, root layout, global CSS, `not-found.tsx`, and 34 `route.ts` API endpoints |
+| `app/` | 51 | Next.js App Router pages, root layout, global CSS, `not-found.tsx`, and 35 `route.ts` API endpoints |
 | `components/layout/` | 6 | Sticky responsive `Header`, `MobileBottomNav`, `CommandPalette`, gas/tasks chips, `HeaderVersionPopover` |
 | `components/markets/` | 14 | Markets hub tabs (overview, candlestick chart, backtest, analysis, confluence, macro, orderbook, watchlist, alerts, AI box) |
 | `components/ui/` | 6 | Low-level primitives (`button`, `eip8117-address`, `number-stepper-input`, `portal-address-menu`, `sortable-table`, `url-state-bar`) |
-| `components/vault/` | 236 | Feature UI and feature hooks for wallets, activity, balances, safe wallet, wordlist, vanity, recovery, DLP lab, sheets, settings, login |
+| `components/vault/` | 240 | Feature UI and feature hooks for wallets, activity, balances, safe wallet, wordlist, vanity, recovery, multi-pair PKR, DLP lab, sheets, settings, login |
 | `hooks/` | 9 | Shared React hooks (`use-mobile`, `use-mobile-layer`, `use-idle-lock`, `use-update-detection`, `use-vanity-draft`, `use-pickable-wallets`, `use-address-trait-context`, `use-base58-working-state`, `use-run-results-sheet-loader`) |
 | `store/` | 3 | Zustand stores (`wallets.ts`, `background-tasks.ts`, `wordlist-save.ts`) |
 | `types/` | 4 | Shared TypeScript interfaces (`wallet.ts`, `wallet-lists.ts`, `wallet-store.ts`, `vault.ts`) |
-| `lib/` | 321 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
+| `lib/` | 323 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
 | `docs/` | 1 | Self-hosting guide (`docs/SETUP.md`) |
-| `scripts/` | 113 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
+| `scripts/` | 117 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
 | `report/` | 58+ | Append-only timestamped run reports |
 | `public/` | 10 | Static image assets under `public/assets/aistudio/` |
 | Root files | 16 | `GLOBAL-RULES.md`, `RULES.md`, `README.md`, `package.json`, `bun.lock`, `next.config.ts`, `middleware.ts`, `tsconfig.json`, `eslint.config.mjs`, `.eslintrc.json`, `postcss.config.mjs`, `netlify.toml`, `metadata.json`, `.env.example`, `.gitignore`, `next-env.d.ts` |
@@ -34,10 +34,10 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/address-traits/` | 9 | Address trait detection, cohort stats, drift detection, ranking, speed store |
 | `lib/auth/` | 5 | Cookie SameSite/Secure/CSRF policy, password hashing, redirect sanitization, session store, `authenticateSecretRoute` + rate limiter |
 | `lib/chains/` | 10 | Multi-chain registry (EVM, BTC/UTXO, Solana, Sui, Aptos, TON, Tron, Cosmos, XRP, Ed25519) and compatibility |
-| `lib/db/` | 9 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `recovery-templates-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
+| `lib/db/` | 10 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `recovery-templates-db`, `recovery-blocks-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
 | `lib/dlp-lab/` | 2 | Finite-field toy-curve arithmetic and live DLP algorithm race (Linear, BSGS, Kangaroo, Pollard's Rho, Pohlig-Hellman) |
 | `lib/guards/` | 8 | Blocklist, entropy tier-1 checks, key/seed/vanity/custom-pool validation guards |
-| `lib/partial-key-recovery/` | 34 | Key template parser, combinadics enumerator, sharding, cursor, batched-affine linear worker, deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, multi-job coordinator, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync, server template sync (`recovery-templates`), blank-char sample formatter |
+| `lib/partial-key-recovery/` | 35 | Key template parser, combinadics enumerator, sharding, cursor, batched-affine linear worker (reusing Vanity's pipeline), deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, multi-job coordinator, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync, server template sync (`recovery-templates`), dynamic `2^22`-key block claiming (`block-sync`), full-address target diff formatter |
 | `lib/sheets/` | 21 | Google Sheets Apps Script client, write queue, dedup, payload mappers, activity reconcile, balance flow, migration, self-test |
 | `lib/storage-backend/` | 5 | Storage routing abstraction (`mongo-backend`, `sheet-backend`, `routing`, `types`) |
 | `lib/tasks/` | 6 | Background task manager types, helpers, local persistence, visibility, task runners |
@@ -67,12 +67,13 @@ Root `lib/` modules cover crypto/derivation (`bip39.ts`, `derive.ts`, `derive-ve
 | `/safe-wallet` (`app/safe-wallet/page.tsx`) | Offline-ready Safe Wallet generation wizard |
 | `/wordlist` (`app/wordlist/page.tsx`) | Offline BIP-39 Wordlist & Batch Generator |
 | `/vanity` (`app/vanity/page.tsx`) | Vanity address generator with `SheetRoutingToggle` and `VanityPanel` |
-| `/recover` (`app/recover/page.tsx`) | BIP-39 mnemonic recovery & 5. Partial Key Recovery workbench |
+| `/recover` (`app/recover/page.tsx`) | BIP-39 mnemonic recovery workbench (links to `/recover/partial-key`) |
+| `/recover/partial-key` (`app/recover/partial-key/page.tsx`) | Dedicated Partial Key Recovery workbench (single-run, DLP lab, and multi-pair queue) |
 | `/settings` (`app/settings/page.tsx`) | RPC endpoints, tokens, explorers, automation, storage, and backups |
 
 Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically), `/approvals`, and `/send` redirect to `/wallets`. Global request protection runs through `middleware.ts` (allows `/api/auth*` and `/login`, verifies `ledgerly_session`, strips secret query params, redeems `?token=`).
 
-### API Routes (34 `route.ts` endpoints)
+### API Routes (35 `route.ts` endpoints)
 
 | Endpoint | File | Purpose |
 | --- | --- | --- |
@@ -93,6 +94,7 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 | `/api/secrets/batch` | `app/api/secrets/batch/route.ts` | Paginated batch secret read (max 200 ids) for in-memory Wallets table |
 | `/api/secrets/[id]` | `app/api/secrets/[id]/route.ts` | Single secret reveal (GET), verified PATCH, DELETE |
 | `/api/secrets/recovery-templates/[runId]` | `app/api/secrets/recovery-templates/[runId]/route.ts` | Single Partial Key Recovery template save/read/delete by `runId` |
+| `/api/secrets/recovery-blocks/[runId]` | `app/api/secrets/recovery-blocks/[runId]/route.ts` | Atomic `2^22`-key block claim/mark-done/release/counts by `runId` (`recovery_blocks`) |
 | `/api/secrets/status` | `app/api/secrets/status/route.ts` | Secret presence check (`{ walletId, present }` only) |
 | `/api/settings` | `app/api/settings/route.ts` | Global app settings GET/PUT (`app_settings`) |
 | `/api/sheet-store` | `app/api/sheet-store/route.ts` | Server proxy to Google Sheets Apps Script web app |

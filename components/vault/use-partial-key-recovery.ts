@@ -133,8 +133,8 @@ export const usePartialKeyRecovery = ({
 
   const blankPositionsLabel = useMemo(() => (parsed.isValid ? formatBlankPositionsHeader(parsed.slots) : 'Blanks: none'), [parsed])
   useEffect(() => {
-    if (status === 'idle' || status === 'stopped' || status === 'finished') syncIdleShards(shards, parsed.totalCombinations, blankPositionsLabel)
-  }, [status, shards, parsed.totalCombinations, blankPositionsLabel, syncIdleShards])
+    if (status === 'idle' || status === 'stopped' || status === 'finished') syncIdleShards(shards, parsed.totalCombinations, blankPositionsLabel, addrCheck.normalized || '')
+  }, [status, shards, parsed.totalCombinations, blankPositionsLabel, addrCheck.normalized, syncIdleShards])
   useEffect(() => () => { poolRef.current?.stop(); poolRef.current = null; historyStore.setLiveRunId(null); clearSecretsMemory() }, [clearSecretsMemory])
 
   const launchPool = useCallback((resumeSaved: boolean, overrideRecord?: RecoveryHistoryRecord): void => {
@@ -175,7 +175,7 @@ export const usePartialKeyRecovery = ({
     runStartMsRef.current = Date.now() - initElapsed; lastUiFlushRef.current = 0
     setTestedCount(baseTestedRef.current); setEvaluatedOffsetCount(initCompleted); setElapsedMs(initElapsed)
     setRatePerSec(0); setStatus('running')
-    startRunLog(initShards, parsed.totalCombinations, engine, kExpected, blankPositionsLabel)
+    startRunLog(initShards, parsed.totalCombinations, engine, kExpected, blankPositionsLabel, addrCheck.normalized || '')
     commitSnapshot('running', baseTestedRef.current, true)
 
     const normTarget = addrCheck.normalized || undefined

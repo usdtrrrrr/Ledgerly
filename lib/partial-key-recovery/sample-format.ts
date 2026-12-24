@@ -63,3 +63,56 @@ export const RECOVERY_SAVE_STATE_LABEL: Record<'not-saved' | 'saving' | 'saved' 
   'not-saved': 'Not saved',
   'not-synced': 'Not synced',
 }
+
+export interface TargetCharHighlight {
+  readonly char: string
+  readonly matched: boolean
+  readonly strongRun: boolean
+}
+
+export interface AddressTargetDiff {
+  readonly prefix: string
+  readonly chars: readonly TargetCharHighlight[]
+  readonly matchCount: number
+  readonly prefixRunLen: number
+  readonly suffixRunLen: number
+}
+
+const strip0x = (raw: string): { prefix: string; body: string } => {
+  const trimmed = raw.trim()
+  if (trimmed.startsWith('0x') || trimmed.startsWith('0X')) {
+    return { prefix: trimmed.slice(0, 2), body: trimmed.slice(2) }
+  }
+  return { prefix: '', body: trimmed }
+}
+
+export const diffAddressWithTarget = (address: string, targetAddress?: string): AddressTargetDiff | null => {
+  if (!targetAddress || !targetAddress.trim()) return null
+  const addrParts = strip0x(address)
+  const targetParts = strip0x(targetAddress)
+  if (targetParts.body.length !== 40 || addrParts.body.length !== 40) return null
+  if (!/^[0-9a-fA-F]{40}$/.test(targetParts.body) || !/^[0-9a-fA-F]{40}$/.test(addrParts.body)) return null
+
+  const addrLower = addrParts.body.toLowerCase()
+  const targetLower = targetParts.body.toLowerCase()
+  const matchedFlags: boolean[] = []
+  let matchCount = 0
+  for (let i = 0; i < 40; i += 1) {
+    const ok = addrLower[i] === targetLower[i]
+    matchedFlags.push(ok)
+    if (ok) matchCount += 1
+  }
+  let prefixRunLen = 0
+  while (prefixRunLen < 40 && matchedFlags[prefixRunLen]) prefixRunLen += 1
+  let suffixRunLen = 0
+  while (suffixRunLen < 40 && matchedFlags[39 - suffixRunLen]) suffixRunLen += 1
+
+  const chars: TargetCharHighlight[] = []
+  for (let i = 0; i < 40; i += 1) {
+    const matched = matchedFlags[i]
+    const inPrefix = prefixRunLen >= 3 && i < prefixRunLen
+    const inSuffix = suffixRunLen >= 3 && i >= 40 - suffixRunLen
+    chars.push({ char: addrParts.body[i] ?? '', matched, strongRun: matched && (inPrefix || inSuffix) })
+  }
+  return { prefix: addrParts.prefix, chars, matchCount, prefixRunLen, suffixRunLen }
+}

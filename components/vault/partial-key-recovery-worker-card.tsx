@@ -9,6 +9,7 @@ import type { RecoveryShardCardSnapshot, RecoveryWorkerCardStatus } from '@/lib/
 export interface PartialKeyRecoveryWorkerCardProps {
   readonly worker: RecoveryShardCardSnapshot
   readonly blankPositionsLabel?: string
+  readonly targetAddress?: string
   readonly isExpanded: boolean
   readonly onToggleExpand: (workerId: number) => void
 }
@@ -25,6 +26,7 @@ const DOT_CLASS_BY_STATUS: Record<RecoveryWorkerCardStatus, string> = {
 const arePropsEqual = (prev: PartialKeyRecoveryWorkerCardProps, next: PartialKeyRecoveryWorkerCardProps): boolean => {
   if (prev.isExpanded !== next.isExpanded || prev.onToggleExpand !== next.onToggleExpand) return false
   if (prev.blankPositionsLabel !== next.blankPositionsLabel) return false
+  if (prev.targetAddress !== next.targetAddress) return false
   const a = prev.worker
   const b = next.worker
   if (a === b) return true
@@ -40,6 +42,7 @@ const arePropsEqual = (prev: PartialKeyRecoveryWorkerCardProps, next: PartialKey
 const PartialKeyRecoveryWorkerCardInner = ({
   worker,
   blankPositionsLabel = 'Blanks: none',
+  targetAddress,
   isExpanded,
   onToggleExpand,
 }: PartialKeyRecoveryWorkerCardProps): React.ReactElement => {
@@ -117,6 +120,7 @@ const PartialKeyRecoveryWorkerCardInner = ({
                   key={ev.id}
                   event={ev}
                   previousFillIn={worker.events[idx + 1]?.fillIn}
+                  targetAddress={targetAddress}
                 />
               ))}
             </div>

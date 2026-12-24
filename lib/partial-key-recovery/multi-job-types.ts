@@ -1,4 +1,5 @@
 // lib/partial-key-recovery/multi-job-types.ts — Shared types and shard/checkpoint helpers for multi-job recovery coordination
+import type { RecoveryBlockClient } from './block-sync'
 import { createRecoveryCursor } from './cursor'
 import type { RecoveryEngineMode, ShardRangeCheckpoint } from './history-types'
 import type { KeyGranularity, KeyRecoveryShard } from './recovery-types'
@@ -47,6 +48,7 @@ export interface MultiJobCoordinatorOptions {
   readonly jobs: readonly MultiJobDefinition[]
   readonly hardwareConcurrency?: number
   readonly spawnWorker?: () => Worker
+  readonly blockClientFactory?: (job: MultiJobDefinition, totalCombinations: bigint) => RecoveryBlockClient | null
   readonly onUpdate?: (states: readonly MultiJobState[]) => void
   readonly onCheckpoint?: (cp: MultiJobCheckpoint) => void
   readonly onMatch?: (match: MultiJobMatch) => void

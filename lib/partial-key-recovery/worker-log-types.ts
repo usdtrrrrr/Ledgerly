@@ -62,6 +62,7 @@ export interface RecoveryWorkerLogSnapshot {
   readonly bsgsMaxGiant?: number
   readonly bsgsEstMemoryKb?: number
   readonly blankPositionsLabel?: string
+  readonly targetAddress?: string
 }
 
 export interface InternalShardSlot {
@@ -102,5 +103,6 @@ export interface RecoveryWorkerLogState {
   recentMatches: RecoveryRecentMatchSnapshot[]
   slots: InternalShardSlot[]
   blankPositionsLabel: string
+  targetAddress?: string
   lastSnapshot: RecoveryWorkerLogSnapshot
 }

@@ -49,9 +49,10 @@ export const usePartialKeyRecoveryLog = (initialShards: readonly KeyRecoveryShar
     shards: readonly KeyRecoveryShard[],
     total: bigint,
     blankPositionsLabel?: string,
+    targetAddress?: string,
   ): void => {
     if (!stateRef.current) return
-    setSnapshot(syncIdleRecoveryShards(stateRef.current, shards, total, blankPositionsLabel))
+    setSnapshot(syncIdleRecoveryShards(stateRef.current, shards, total, blankPositionsLabel, targetAddress))
   }, [])
 
   const startRunLog = useCallback((
@@ -60,9 +61,10 @@ export const usePartialKeyRecoveryLog = (initialShards: readonly KeyRecoveryShar
     engineMode: RecoveryEngineMode = 'linear',
     kangarooExpectedSteps = 0,
     blankPositionsLabel?: string,
+    targetAddress?: string,
   ): void => {
     if (!stateRef.current) return
-    setSnapshot(resetRecoveryLogForRun(stateRef.current, shards, total, engineMode, kangarooExpectedSteps, blankPositionsLabel))
+    setSnapshot(resetRecoveryLogForRun(stateRef.current, shards, total, engineMode, kangarooExpectedSteps, blankPositionsLabel, targetAddress))
   }, [])
 
   const pushShardProgress = useCallback((

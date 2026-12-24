@@ -1,25 +1,21 @@
-// components/vault/partial-key-recovery-sample-row.tsx — Memory-only sample log row showing blank chars with diff highlight, address tap/copy, offset, and time
+// components/vault/partial-key-recovery-sample-row.tsx — Memory-only sample row showing blank chars, full address, case-insensitive target match highlights, and reduced-motion pulse
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
-import { diffFillInChars, type RecoveryLogEvent } from '@/lib/partial-key-recovery'
+import { diffAddressWithTarget, diffFillInChars, type RecoveryLogEvent } from '@/lib/partial-key-recovery'
 
 export interface PartialKeyRecoverySampleRowProps {
   readonly event: RecoveryLogEvent
   readonly previousFillIn?: string
-}
-
-const shortAddress = (address: string): string => {
-  if (address.length <= 16) return address
-  return `${address.slice(0, 10)}…${address.slice(-6)}`
+  readonly targetAddress?: string
 }
 
 export const PartialKeyRecoverySampleRow = ({
   event,
   previousFillIn,
+  targetAddress,
 }: PartialKeyRecoverySampleRowProps): React.ReactElement => {
-  const [expandedAddr, setExpandedAddr] = useState<boolean>(false)
   const [copied, setCopied] = useState<boolean>(false)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -34,8 +30,12 @@ export const PartialKeyRecoverySampleRow = ({
     [event.fillIn, previousFillIn],
   )
 
-  const handleTapAddress = (): void => {
-    setExpandedAddr((v) => !v)
+  const targetDiff = useMemo(
+    () => diffAddressWithTarget(event.address, targetAddress),
+    [event.address, targetAddress],
+  )
+
+  const handleCopyAddress = (): void => {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(event.address).then(
         () => {
@@ -51,13 +51,15 @@ export const PartialKeyRecoverySampleRow = ({
     }
   }
 
+  const hasStrongRun = Boolean(targetDiff && (targetDiff.prefixRunLen >= 3 || targetDiff.suffixRunLen >= 3))
+
   return (
     <div
       data-sample-id={event.id}
       className="py-1.5 space-y-1 text-[11px] font-mono tabular-nums"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {event.fillIn ? (
             <span
               data-sample-fillin={event.fillIn}
@@ -77,29 +79,66 @@ export const PartialKeyRecoverySampleRow = ({
           ) : (
             <span className="text-slate-500 shrink-0">—</span>
           )}
-          <button
-            type="button"
-            onClick={handleTapAddress}
-            aria-label={`Copy full address ${event.address}`}
-            title={`Tap to reveal and copy ${event.address}`}
-            className="inline-flex items-center gap-1 min-w-0 text-slate-200 hover:text-sky-300 cursor-pointer text-left"
-          >
-            <span className={expandedAddr ? 'break-all' : 'truncate'}>
-              {expandedAddr ? event.address : shortAddress(event.address)}
-            </span>
-            {copied ? (
-              <Check className="w-3 h-3 text-emerald-400 shrink-0" />
-            ) : (
-              <Copy className="w-3 h-3 text-slate-500 shrink-0" />
-            )}
-          </button>
+          <span className="text-sky-300 text-[10px]">#{event.offset}</span>
+          <span className="text-slate-500 text-[10px]">{event.timeText}</span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 text-[10px]">
-          <span className="text-sky-300">#{event.offset}</span>
-          <span className="text-slate-500">{event.timeText}</span>
-        </div>
+        {targetDiff && (
+          <span
+            data-match-count={targetDiff.matchCount}
+            data-prefix-run={targetDiff.prefixRunLen}
+            data-suffix-run={targetDiff.suffixRunLen}
+            className={`px-1.5 py-0.5 rounded border text-[10px] shrink-0 ${
+              hasStrongRun
+                ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 font-semibold motion-safe:animate-pulse motion-reduce:animate-none'
+                : targetDiff.matchCount > 0
+                  ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-300'
+                  : 'border-slate-800 bg-slate-900 text-slate-400'
+            }`}
+          >
+            {targetDiff.matchCount}/40 match
+          </span>
+        )}
       </div>
+
+      <button
+        type="button"
+        onClick={handleCopyAddress}
+        aria-label={`Copy full address ${event.address}`}
+        title={`Tap to copy ${event.address}`}
+        className="w-full flex items-start gap-1.5 min-w-0 text-left text-slate-200 hover:text-sky-300 cursor-pointer"
+      >
+        <span data-full-address={event.address} className="break-all leading-relaxed">
+          {targetDiff ? (
+            <>
+              <span className="text-slate-400">{targetDiff.prefix}</span>
+              {targetDiff.chars.map((c, idx) => (
+                <span
+                  key={idx}
+                  data-target-match={c.matched ? 'true' : 'false'}
+                  data-strong-run={c.strongRun ? 'true' : 'false'}
+                  className={
+                    c.strongRun
+                      ? 'bg-emerald-500/35 text-emerald-100 font-bold ring-1 ring-emerald-400/70 rounded-[2px] motion-safe:animate-pulse motion-reduce:animate-none'
+                      : c.matched
+                        ? 'bg-emerald-500/15 text-emerald-300 font-semibold'
+                        : 'text-slate-300'
+                  }
+                >
+                  {c.char}
+                </span>
+              ))}
+            </>
+          ) : (
+            event.address
+          )}
+        </span>
+        {copied ? (
+          <Check className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
+        ) : (
+          <Copy className="w-3 h-3 text-slate-500 shrink-0 mt-0.5" />
+        )}
+      </button>
     </div>
   )
 }
