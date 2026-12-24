@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { NextRequest } from 'next/server'
 
-type MockMode = 'ok' | 'connect-fail' | 'update-fail' | 'null-doc'
+type MockMode = 'ok' | 'connect-fail' | 'update-fail' | 'null-doc' | 'custom-count'
 
 let mockMode: MockMode = 'ok'
+let customCountValue: unknown = undefined
 let counts = new Map<string, number>()
 
 const mockGetRateLimitsCollection = async () => {
@@ -17,9 +18,8 @@ const mockGetRateLimitsCollection = async () => {
       if (mockMode === 'update-fail') {
         throw new Error('MongoServerSelectionError: topology closed')
       }
-      if (mockMode === 'null-doc') {
-        return null
-      }
+      if (mockMode === 'null-doc') return null
+      if (mockMode === 'custom-count') return { key: filter.key ?? '', count: customCountValue }
       const key = filter.key ?? ''
       const next = (counts.get(key) ?? 0) + 1
       counts.set(key, next)
@@ -99,6 +99,20 @@ const main = async (): Promise<void> => {
     assert.strictEqual(rConnect, 'unavailable')
     assert.strictEqual(rUpdate, 'unavailable')
     assert.strictEqual(rNull, 'unavailable')
+
+    mockMode = 'custom-count'
+    const invalidCounts: Array<[string, unknown]> = [
+      ['NaN', Number.NaN], ['Infinity', Number.POSITIVE_INFINITY], ['-Infinity', Number.NEGATIVE_INFINITY],
+      ['0', 0], ['-1', -1], ['1.5', 1.5], ['"1"', '1'], ['undefined', undefined], ['null', null],
+    ]
+    const invalidResults: string[] = []
+    for (const [label, value] of invalidCounts) {
+      customCountValue = value
+      const res = await checkSecretRateLimit(ip, 2)
+      assert.strictEqual(res, 'unavailable', `invalid count ${label} must return unavailable`)
+      invalidResults.push(`${label}=${res}`)
+    }
+    console.log(`unit invalid counts: ${invalidResults.join(', ')}`)
 
     // 2. Helper contract checks
     const resp429 = createRateLimitRejectionResponse('limited')

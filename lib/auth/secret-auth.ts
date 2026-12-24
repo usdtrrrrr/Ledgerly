@@ -64,7 +64,9 @@ export const checkSecretRateLimit = async (
       { upsert: true, returnDocument: 'after' }
     )
 
-    if (!res || typeof res.count !== 'number') return 'unavailable'
+    if (!res || typeof res.count !== 'number' || !Number.isSafeInteger(res.count) || res.count < 1) {
+      return 'unavailable'
+    }
     return res.count > maxPerMinute ? 'limited' : 'allowed'
   } catch {
     return 'unavailable'

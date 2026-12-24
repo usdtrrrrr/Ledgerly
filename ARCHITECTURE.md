@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-24T07-20-29Z` (app version `0.1.32` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-24T07-43-53Z` (app version `0.1.33` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -327,7 +327,7 @@ Client routing (`lib/storage-backend/*`) switches between MongoDB, Sheet, or Bot
 ## 12. Known Gaps (Data & Services)
 
 1. **Fail-closed route auth (`authenticateSecretRoute`)**: All 29 non-public routes (including `/api/explorer`, `/api/ai`, `/api/market*`, and `/api/secrets/recovery-templates/[runId]`) now enforce `authenticateSecretRoute()` / `requirePlanRouteSession()` inside the handler in addition to `middleware.ts`. Only `/api/health`, `/api/version`, `/api/auth`, `/api/auth/session`, and `/api/auth/logout` are intentionally public/auth-bootstrap.
-2. **Fail-closed rate limiter (`v0.1.32`)**: `checkSecretRateLimit()` (`lib/auth/secret-auth.ts`) returns `'allowed' | 'limited' | 'unavailable'` and fails closed (`503 Rate limiter unavailable` via `createRateLimitRejectionResponse()`) on any MongoDB error or missing counter doc, keeping `429 Rate limit exceeded` strictly for over-limit requests.
+2. **Fail-closed rate limiter (`v0.1.33`)**: `checkSecretRateLimit()` (`lib/auth/secret-auth.ts`) returns `'allowed' | 'limited' | 'unavailable'` and fails closed (`503 Rate limiter unavailable` via `createRateLimitRejectionResponse()`) on any MongoDB error, missing doc, or non-finite/non-integer/non-positive `count` (`Number.isSafeInteger(res.count) && res.count >= 1`), keeping `429 Rate limit exceeded` strictly for over-limit requests.
 3. **Plaintext secret/template storage & batch list return**: `wallet_secrets.secret`, `recovery_templates.rawTemplate`, and Google Sheets store plaintext secrets/templates (documented owner decisions in `RULES.md §5`), and `POST /api/secrets/batch` + `POST /api/sheet-store` (`revealSecretsBatch`) return arrays of plaintext secrets.
 4. **6 collections missing explicit indexes**: `app_settings`, `vanity_presets`, `vanity_runs`, `vanity_matches`, `wallet_secret_audit`, `wordlist_progress`.
 5. **Inconsistent `userId` scoping**: `app/api/vanity/runs/route.ts`, `app/api/vanity/matches/route.ts`, and `app/api/wordlist/progress/route.ts` still use per-session `resolveVanityUserId` (fallback `'global'`) instead of stable `resolveVanityPresetUserScope`.
