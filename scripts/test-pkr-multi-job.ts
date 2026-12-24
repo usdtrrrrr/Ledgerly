@@ -114,25 +114,27 @@ const main = async (): Promise<void> => {
   assert.ok(checkpoints.some((c) => c.jobId === 'job-a') && checkpoints.some((c) => c.jobId === 'job-c'))
   console.log(`PASS multi-job: maxConcurrent=${stats.maxConcurrent}<=2, 3/3 isolated matches, queuing & checkpoints verified`)
 
-  // 3. Resume preserves stored shard ranges + per-job stop works
+  // 3. Resume preserves stored shard ranges (non-uniform [0..5, 5..16]), per-job stop & target isolation work
   const resumeStats = { count: 0, maxConcurrent: 0, active: 0 }
   const resumeCheckpoints: MultiJobCheckpoint[] = []
   const resumeMatches: MultiJobMatch[] = []
   const savedShards = [
-    { shardIndex: 0, startIndex: '0', endIndex: '8', currentOffset: '8', nextStartIndex: '8', remaining: '0', isComplete: true },
-    { shardIndex: 1, startIndex: '8', endIndex: '16', currentOffset: '9', nextStartIndex: '9', remaining: '7', isComplete: false },
+    { shardIndex: 0, startIndex: '0', endIndex: '5', currentOffset: '5', nextStartIndex: '5', remaining: '0', isComplete: true },
+    { shardIndex: 1, startIndex: '5', endIndex: '16', currentOffset: '9', nextStartIndex: '9', remaining: '7', isComplete: false },
   ]
+  let resumeAllStates: readonly MultiJobState[] = []
   await new Promise<void>((resolve) => {
     const coord = createMultiJobCoordinator({
       hardwareConcurrency: 5,
       jobs: [
         { id: 'job-resume', template: `${keyA.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrA, savedShards },
         { id: 'job-stop', template: `${keyB.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrB },
+        { id: 'job-mismatch', template: `${keyA.slice(0, 63)}_`, granularity: 'nibble', targetAddress: addrB },
       ],
       spawnWorker: () => createSyntheticWorker(resumeStats),
       onCheckpoint: (cp) => resumeCheckpoints.push(cp),
       onMatch: (m) => resumeMatches.push(m),
-      onAllDone: () => resolve(),
+      onAllDone: (s) => { resumeAllStates = s; resolve() },
     })
     coord.start()
     coord.stopJob('job-stop')
@@ -143,12 +145,15 @@ const main = async (): Promise<void> => {
   assert.ok(resumedCp)
   assert.equal(resumedCp.workerCount, 2, 'Resume must keep stored shard count')
   assert.equal(resumedCp.shards[0].startIndex, '0')
-  assert.equal(resumedCp.shards[0].endIndex, '8')
-  assert.equal(resumedCp.shards[1].startIndex, '8')
+  assert.equal(resumedCp.shards[0].endIndex, '5')
+  assert.equal(resumedCp.shards[1].startIndex, '5')
   assert.equal(resumedCp.shards[1].endIndex, '16')
   assert.equal(resumeMatches.length, 1)
   assert.equal(resumeMatches[0].jobId, 'job-resume')
-  console.log('PASS resume+stop: stored shard ranges preserved and stopped job isolated')
+  const mismatchSt = resumeAllStates.find((s) => s.id === 'job-mismatch')
+  assert.equal(mismatchSt?.status, 'finished')
+  assert.equal(mismatchSt?.match, null, 'Mismatched target job must finish with zero matches')
+  console.log('PASS resume+stop+isolation: non-uniform stored shard ranges preserved, stop & target isolation verified')
 
   console.log('\nALL PKR MULTI-JOB COORDINATOR TESTS PASSED')
 }

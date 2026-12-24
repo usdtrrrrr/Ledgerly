@@ -72,17 +72,18 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
     if (queue.length === 0 && handles.size === 0) options.onAllDone?.(snapshot())
   }
 
-  const startJob = (job: MultiJobDefinition, allocWorkers: number): void => {
+  const startJob = (job: MultiJobDefinition, allocWorkers: number): boolean => {
     const parsed = parseKeyTemplate(job.template, job.granularity)
     const addrRes = normalizeTargetAddressInput(job.targetAddress ?? '')
     const pubRes = normalizePublicKeyInput(job.targetPublicKey ?? '')
-    if (!parsed.isValid || !addrRes.isValid || !pubRes.isValid) {
+    const hasTarget = Boolean(addrRes.normalized || pubRes.normalized)
+    if (!parsed.isValid || !addrRes.isValid || !pubRes.isValid || !hasTarget) {
       const st = setState(job.id, {
         status: 'error',
-        error: parsed.error ?? addrRes.error ?? pubRes.error ?? 'Invalid job config',
+        error: parsed.error ?? addrRes.error ?? pubRes.error ?? 'Target address or public key is required',
       })
       options.onJobDone?.(st)
-      return
+      return false
     }
     const { shards, offsets } = resolveJobShards(job, parsed.totalCombinations, allocWorkers)
     const effectiveWorkers = Math.max(1, shards.length)
@@ -97,6 +98,7 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
       targetAddress: addrRes.normalized || undefined,
       targetPublicKey: pubRes.normalized || undefined,
       savedOffsets: offsets,
+      savedShards: job.savedShards?.length ? shards : undefined,
       spawnWorker: options.spawnWorker,
       onProgress: (si, sTested, off) => {
         perShardTested[si] = sTested
@@ -139,6 +141,7 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
       workerCount: effectiveWorkers,
       offsets: offsets.map((x) => x.toString()),
     })
+    return true
   }
 
   const pump = (): void => {

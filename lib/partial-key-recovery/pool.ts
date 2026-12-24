@@ -10,11 +10,7 @@ import { createRecoveryShards } from './sharding'
 import { normalizePublicKeyInput, normalizeTargetAddressInput } from './target-normalizer'
 import type { PartialKeyWorkerCommand } from './worker'
 import { runPartialKeyRecoverySearch } from './worker-runner'
-import type {
-  PartialKeyBsgsProgressEvent,
-  PartialKeyRecoveryLogSample,
-  PartialKeyRecoveryWorkerMessage,
-} from './worker-types'
+import type { PartialKeyBsgsProgressEvent, PartialKeyRecoveryLogSample, PartialKeyRecoveryWorkerMessage } from './worker-types'
 
 export interface PartialKeyRecoveryPoolOptions {
   readonly template: string
@@ -24,6 +20,7 @@ export interface PartialKeyRecoveryPoolOptions {
   readonly targetPublicKey?: string
   readonly matchAddresses?: readonly string[]
   readonly savedOffsets?: readonly bigint[]
+  readonly savedShards?: readonly KeyRecoveryShard[]
   readonly spawnWorker?: () => Worker
   readonly onProgress?: (
     shardIndex: number, tested: number, offset: bigint, rate: number, latestSample?: PartialKeyRecoveryLogSample,
@@ -60,7 +57,7 @@ export const startPartialKeyRecoveryPool = (
 ): PartialKeyRecoveryPoolHandle => {
   const {
     template, granularity, workerCount, targetAddress, targetPublicKey, matchAddresses,
-    savedOffsets, spawnWorker, onProgress, onKangarooProgress, onBsgsProgress, onMatch, onFinished, onError,
+    savedOffsets, savedShards, spawnWorker, onProgress, onKangarooProgress, onBsgsProgress, onMatch, onFinished, onError,
   } = options
 
   const parsed = parseKeyTemplate(template, granularity)
@@ -78,7 +75,7 @@ export const startPartialKeyRecoveryPool = (
   const engineMode = selection.mode
   const isKangaroo = engineMode === 'kangaroo'
   const isBsgs = engineMode === 'bsgs'
-  const shards = createRecoveryShards(parsed.totalCombinations, isBsgs ? 1 : Math.max(1, workerCount))
+  const shards = savedShards?.length ? [...savedShards] : createRecoveryShards(parsed.totalCombinations, isBsgs ? 1 : Math.max(1, workerCount))
   const activeOffsets: bigint[] = shards.map((sh, i) => savedOffsets?.[i] ?? sh.startIndex)
   const shardTested: number[] = shards.map(() => 0)
   const workers: Worker[] = []
