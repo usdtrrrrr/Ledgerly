@@ -1,10 +1,12 @@
 // lib/partial-key-recovery/worker.ts — Dedicated Web Worker for batched-affine Partial Key Recovery (250ms progress + safe address samples)
 import { createTemplateBatchStepper } from './batch-stepper'
 import { startBsgsSearch, type BsgsRunnerHandle } from './bsgs-runner'
+import { indexToFillIn } from './enumerator'
 import { findContiguousBlankRange } from './kangaroo-math'
 import { startKangarooWalker, type KangarooWalkerHandle } from './kangaroo-walker'
 import { parseKeyTemplate } from './key-template'
-import type { KeyGranularity } from './recovery-types'
+import type { BlankSlot, KeyGranularity } from './recovery-types'
+import { normalizeTargetAddressInput } from './target-normalizer'
 import type {
   PartialKeyRecoveryLogSample,
   PartialKeyRecoveryWorkerMessage,
@@ -14,7 +16,7 @@ import type {
 
 const BATCH_SIZE = 2048
 const PROGRESS_INTERVAL_MS = 250
-const MAX_MESSAGES_PER_SEC_CAP = 8
+const MAX_MESSAGES_PER_SEC_CAP = 4
 
 export interface PartialKeyWorkerStartCmd {
   readonly type: 'start'
@@ -51,6 +53,7 @@ let lastProgressMs = 0
 let msgWindowStartMs = 0
 let msgWindowCount = 0
 let stepperRef: ReturnType<typeof createTemplateBatchStepper> | null = null
+let activeSlots: readonly BlankSlot[] = []
 let kangarooRef: KangarooWalkerHandle | null = null
 let bsgsRef: BsgsRunnerHandle | null = null
 let latestSample: PartialKeyRecoveryLogSample | null = null
@@ -72,21 +75,10 @@ const emitProgress = (): void => {
   const ratePerSec = Math.round((testedCount * 1000) / elapsedMs)
   const sampleToSend = latestSample
   latestSample = null
-  emit({
-    type: 'progress',
-    shardIndex,
-    testedCount,
-    currentOffset: currentOffset.toString(),
-    elapsedMs,
-    ratePerSec,
-    ...(sampleToSend ? { latestSample: sampleToSend } : {}),
-  })
+  emit({ type: 'progress', shardIndex, testedCount, currentOffset: currentOffset.toString(), elapsedMs, ratePerSec, ...(sampleToSend ? { latestSample: sampleToSend } : {}) })
   lastProgressMs = now
 }
-
-const clearLoop = (): void => {
-  if (loopTimer) { clearTimeout(loopTimer); loopTimer = null }
-}
+const clearLoop = (): void => { if (loopTimer) { clearTimeout(loopTimer); loopTimer = null } }
 
 const runBatch = (): void => {
   if (!isRunning || isPaused || !stepperRef) return
@@ -107,7 +99,12 @@ const runBatch = (): void => {
     if (uncountedSteps > 0) testedCount += uncountedSteps
     currentOffset = res.nextOffset
     if (res.latestAddress && res.latestIndex !== null) {
-      latestSample = { address: res.latestAddress, offset: res.latestIndex.toString(), timeMs: Date.now() }
+      latestSample = {
+        address: res.latestAddress,
+        offset: res.latestIndex.toString(),
+        timeMs: Date.now(),
+        fillIn: indexToFillIn(res.latestIndex, activeSlots),
+      }
     }
 
     if (res.stoppedOnTarget) {
@@ -160,46 +157,37 @@ globalThis.onmessage = (e: MessageEvent<PartialKeyWorkerCommand>): void => {
     isRunning = false
     const parsedBsgs = parseKeyTemplate(cmd.template, cmd.granularity)
     if (!parsedBsgs.isValid) { emit({ type: 'error', message: parsedBsgs.error ?? 'Invalid template' }); return }
-    const range = findContiguousBlankRange(parsedBsgs)
     bsgsRef = startBsgsSearch({
-      targetPublicKey: cmd.targetPublicKey,
-      range,
-      onProgress: (p) => { globalThis.postMessage({ type: 'bsgs-progress', ...p }) },
-      onMatch: (sol, totalSteps) => {
-        globalThis.postMessage({ type: 'match', shardIndex: 0, foundKey: sol.privateKeyHex, derivedAddress: sol.derivedAddress, index: sol.scalarX.toString(), testedCount: totalSteps })
-      },
-      onFinished: (found, totalSteps) => {
-        bsgsRef = null
-        globalThis.postMessage({ type: 'finished', shardIndex: 0, testedCount: totalSteps, finalOffset: parsedBsgs.totalCombinations.toString(), found })
-      },
+      targetPublicKey: cmd.targetPublicKey, range: findContiguousBlankRange(parsedBsgs),
+      onProgress: (p) => globalThis.postMessage({ type: 'bsgs-progress', ...p }),
+      onMatch: (sol, totalSteps) => globalThis.postMessage({ type: 'match', shardIndex: 0, foundKey: sol.privateKeyHex, derivedAddress: sol.derivedAddress, index: sol.scalarX.toString(), testedCount: totalSteps }),
+      onFinished: (found, totalSteps) => { bsgsRef = null; globalThis.postMessage({ type: 'finished', shardIndex: 0, testedCount: totalSteps, finalOffset: parsedBsgs.totalCombinations.toString(), found }) },
       onError: (message) => { bsgsRef = null; emit({ type: 'error', message }) },
     })
     return
   }
   if (cmd.type === 'start-kangaroo') {
     isRunning = false
-    kangarooRef = startKangarooWalker(
-      cmd,
-      (dp) => { globalThis.postMessage(dp) },
-      (prog) => { globalThis.postMessage(prog) },
-    )
+    kangarooRef = startKangarooWalker(cmd, (dp) => globalThis.postMessage(dp), (prog) => globalThis.postMessage(prog))
     return
   }
 
   const parsed = parseKeyTemplate(cmd.template, cmd.granularity)
   if (!parsed.isValid) { emit({ type: 'error', message: parsed.error ?? 'Invalid template' }); return }
+  const addrCheck = normalizeTargetAddressInput(cmd.targetAddress ?? '')
+  if (!addrCheck.isValid) { emit({ type: 'error', message: addrCheck.error ?? 'Invalid target address' }); return }
 
   shardIndex = cmd.shardIndex
   const startIdx = BigInt(cmd.startIndex)
   endIndex = BigInt(cmd.endIndex)
   const reqOff = BigInt(cmd.startOffset)
   currentOffset = reqOff >= startIdx && reqOff <= endIndex ? reqOff : startIdx
-  const normTarget = cmd.targetAddress ? cmd.targetAddress.trim().toLowerCase() : undefined
+  const normTarget = addrCheck.kind === 'address' ? addrCheck.normalized : undefined
+  activeSlots = parsed.slots
   stepperRef = createTemplateBatchStepper(parsed, normTarget, cmd.matchAddresses)
   testedCount = 0; pausedAccumMs = 0; pauseStartedMs = 0; latestSample = null
   startTimeMs = performance.now(); lastProgressMs = startTimeMs; msgWindowStartMs = startTimeMs; msgWindowCount = 0
   isPaused = false; isRunning = true
-
   if (currentOffset >= endIndex) {
     isRunning = false
     emit({ type: 'finished', shardIndex, testedCount: 0, finalOffset: currentOffset.toString(), found: false })

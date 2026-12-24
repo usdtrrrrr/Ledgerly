@@ -2,16 +2,9 @@
 import type { KeyRecoveryShard } from './recovery-types'
 import { computeBigIntPercent } from './storage'
 import {
-  PKR_LOG_INTERVAL_MS,
-  PKR_LOG_RING_CAPACITY,
-  PKR_RECENT_MATCHES_MAX,
-  type InternalShardSlot,
-  type RecoveryLogEvent,
-  type RecoveryRecentMatchSnapshot,
-  type RecoveryShardCardSnapshot,
-  type RecoveryWorkerCardStatus,
-  type RecoveryWorkerLogSnapshot,
-  type RecoveryWorkerLogState,
+  PKR_LOG_INTERVAL_MS, PKR_LOG_RING_CAPACITY, PKR_RECENT_MATCHES_MAX,
+  type InternalShardSlot, type RecoveryLogEvent, type RecoveryRecentMatchSnapshot,
+  type RecoveryShardCardSnapshot, type RecoveryWorkerCardStatus, type RecoveryWorkerLogSnapshot, type RecoveryWorkerLogState,
 } from './worker-log-types'
 import { formatSampleTimeText } from './sample-format'
 import type { PartialKeyRecoveryLogSample } from './worker-types'
@@ -53,20 +46,12 @@ export const buildRecoveryLogSnapshot = (state: RecoveryWorkerLogState): Recover
     const doneInShard = s.currentOffset > s.shardStart ? s.currentOffset - s.shardStart : BigInt(0)
     const events = readRingNewest(s)
     return {
-      workerId: s.workerId,
-      label: `W${s.workerId + 1}`,
-      shardLabel: `Shard #${s.workerId + 1}`,
+      workerId: s.workerId, label: `W${s.workerId + 1}`, shardLabel: `Shard #${s.workerId + 1}`,
       rangeLabel: `[${s.shardStart.toString()} … ${s.shardEnd.toString()})`,
-      state: slotState,
-      speed: s.speed,
-      tries: s.tries,
-      progressPct: computeBigIntPercent(doneInShard, s.shardTotal),
-      currentOffset: s.currentOffset.toString(),
-      lastEvent: events[0] ?? null,
-      events,
+      state: slotState, speed: s.speed, tries: s.tries, progressPct: computeBigIntPercent(doneInShard, s.shardTotal),
+      currentOffset: s.currentOffset.toString(), lastEvent: events[0] ?? null, events,
     }
   })
-
   return {
     workers, activeWorkers, workerCount: state.slots.length, keysPerSec: state.keysPerSec,
     totalTested: state.totalTested, totalCombinations: state.totalCombinations,
@@ -90,8 +75,9 @@ export const createRecoveryLogState = (shards: readonly KeyRecoveryShard[], tota
     blankPositionsLabel: 'Blanks: none',
     lastSnapshot: {
       workers: [], activeWorkers: 0, workerCount: slots.length, keysPerSec: 0, totalTested: 0,
-      totalCombinations, etaSeconds: 0, elapsedMs: 0, matchCount: 0, recentMatches: [], isPaused: false, isHidden: false, runStatus: 'idle',
-      engineMode: 'linear', kangarooDpCount: 0, kangarooExpectedSteps: 0, blankPositionsLabel: 'Blanks: none',
+      totalCombinations, etaSeconds: 0, elapsedMs: 0, matchCount: 0, recentMatches: [],
+      isPaused: false, isHidden: false, runStatus: 'idle', engineMode: 'linear',
+      kangarooDpCount: 0, kangarooExpectedSteps: 0, blankPositionsLabel: 'Blanks: none',
     },
   }
   state.lastSnapshot = buildRecoveryLogSnapshot(state)
@@ -99,10 +85,7 @@ export const createRecoveryLogState = (shards: readonly KeyRecoveryShard[], tota
 }
 
 export const syncIdleRecoveryShards = (
-  state: RecoveryWorkerLogState,
-  shards: readonly KeyRecoveryShard[],
-  totalCombinations: bigint,
-  blankPositionsLabel?: string,
+  state: RecoveryWorkerLogState, shards: readonly KeyRecoveryShard[], totalCombinations: bigint, blankPositionsLabel?: string,
 ): RecoveryWorkerLogSnapshot => {
   state.totalCombinations = totalCombinations
   if (blankPositionsLabel !== undefined) state.blankPositionsLabel = blankPositionsLabel
@@ -112,12 +95,8 @@ export const syncIdleRecoveryShards = (
 }
 
 export const resetRecoveryLogForRun = (
-  state: RecoveryWorkerLogState,
-  shards: readonly KeyRecoveryShard[],
-  totalCombinations: bigint,
-  engineMode: 'linear' | 'bsgs' | 'kangaroo' = 'linear',
-  kangarooExpectedSteps = 0,
-  blankPositionsLabel?: string,
+  state: RecoveryWorkerLogState, shards: readonly KeyRecoveryShard[], totalCombinations: bigint,
+  engineMode: 'linear' | 'bsgs' | 'kangaroo' = 'linear', kangarooExpectedSteps = 0, blankPositionsLabel?: string,
 ): RecoveryWorkerLogSnapshot => {
   state.runStatus = 'running'; state.engineMode = engineMode; state.kangarooDpCount = 0
   state.kangarooExpectedSteps = kangarooExpectedSteps; state.totalCombinations = totalCombinations; state.totalTested = 0
@@ -130,15 +109,8 @@ export const resetRecoveryLogForRun = (
 }
 
 export const pushRecoveryBsgsProgress = (
-  state: RecoveryWorkerLogState,
-  phase: 'baby' | 'giant',
-  babyBuilt: number,
-  babyTotal: number,
-  giantDone: number,
-  maxGiant: number,
-  rate: number,
-  elapsedMs: number,
-  estMemoryKb: number,
+  state: RecoveryWorkerLogState, phase: 'baby' | 'giant', babyBuilt: number, babyTotal: number,
+  giantDone: number, maxGiant: number, rate: number, elapsedMs: number, estMemoryKb: number,
 ): void => {
   state.bsgsPhase = phase; state.bsgsBabyBuilt = babyBuilt; state.bsgsBabyTotal = babyTotal
   state.bsgsGiantDone = giantDone; state.bsgsMaxGiant = maxGiant; state.bsgsEstMemoryKb = estMemoryKb
@@ -146,9 +118,7 @@ export const pushRecoveryBsgsProgress = (
   state.keysPerSec = Math.max(0, Math.round(rate))
   state.elapsedMs = Math.max(0, Math.round(elapsedMs))
   const totalMax = babyTotal + maxGiant
-  if (totalMax > 0 && state.keysPerSec > 0) {
-    state.etaSeconds = Math.round(Math.max(0, totalMax - state.totalTested) / state.keysPerSec)
-  }
+  if (totalMax > 0 && state.keysPerSec > 0) state.etaSeconds = Math.round(Math.max(0, totalMax - state.totalTested) / state.keysPerSec)
 }
 
 export const pushRecoveryKangarooProgress = (
@@ -159,17 +129,12 @@ export const pushRecoveryKangarooProgress = (
   state.kangarooDpCount = Math.max(state.kangarooDpCount, dpCount)
   state.elapsedMs = Math.max(0, Math.round(elapsedMs))
   if (state.kangarooExpectedSteps > 0 && state.keysPerSec > 0) {
-    const rem = Math.max(0, state.kangarooExpectedSteps - state.totalTested)
-    state.etaSeconds = Math.round(rem / state.keysPerSec)
+    state.etaSeconds = Math.round(Math.max(0, state.kangarooExpectedSteps - state.totalTested) / state.keysPerSec)
   }
 }
 
 export const pushRecoveryShardProgress = (
-  state: RecoveryWorkerLogState,
-  shardIdx: number,
-  tries: number,
-  offset: bigint,
-  speed: number,
+  state: RecoveryWorkerLogState, shardIdx: number, tries: number, offset: bigint, speed: number,
   totals: { totalTested: number; keysPerSec: number; elapsedMs: number; etaSeconds: number },
   sample?: PartialKeyRecoveryLogSample,
 ): void => {
@@ -179,9 +144,7 @@ export const pushRecoveryShardProgress = (
   state.etaSeconds = Math.max(0, totals.etaSeconds)
   const slot = state.slots[shardIdx]
   if (!slot) return
-  slot.tries = Math.max(slot.tries, tries)
-  slot.speed = Math.max(0, Math.round(speed))
-  slot.currentOffset = offset
+  slot.tries = Math.max(slot.tries, tries); slot.speed = Math.max(0, Math.round(speed)); slot.currentOffset = offset
   if (offset >= slot.shardEnd) slot.finished = true
   if (sample && !state.isPaused) {
     state.nextEventId += 1

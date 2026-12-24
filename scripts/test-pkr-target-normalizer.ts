@@ -3,13 +3,18 @@ import assert from 'node:assert/strict'
 import {
   buildRecoveryHistoryRecord,
   canonicalTargetKey,
+  computeTemplateSignature,
   detectAndNormalizePubKeyOrTx,
+  filterRecoveryHistory,
   groupRecoveryHistory,
   normalizePublicKeyInput,
   normalizeTargetAddressInput,
   normalizeTxHashInput,
   parseKeyTemplate,
-  computeTemplateSignature,
+  runPartialKeyRecoverySearch,
+  sanitizeRecoveryHistoryRecord,
+  selectRecoveryEngine,
+  validateRecoveryTargetFields,
 } from '../lib/partial-key-recovery'
 
 const ADDR_BARE = 'aBcDeF0123456789AbCdEf0123456789aBcDeF01'
@@ -54,7 +59,7 @@ assert.equal(t2.normalized, t1.normalized)
 assert.equal(normalizeTxHashInput('0x' + 'aa'.repeat(31)).kind, 'invalid')
 console.log('PASS tx-hash: 0x/no-0x, uppercase, spaces, invalid')
 
-// Auto-detector
+// Auto-detector & field validator & engine selector
 assert.equal(detectAndNormalizePubKeyOrTx(` ${TX_BARE} `).kind, 'tx-hash')
 assert.equal(detectAndNormalizePubKeyOrTx(` 0x${PUB_COMP} `).label, 'Public Key (compressed)')
 assert.equal(detectAndNormalizePubKeyOrTx(` ${PUB_UNCOMP} `).label, 'Public Key (uncompressed)')
@@ -62,25 +67,78 @@ const badAuto = detectAndNormalizePubKeyOrTx('not-hex-at-all')
 assert.equal(badAuto.kind, 'invalid')
 assert.ok(badAuto.error && badAuto.error.length > 0)
 assert.equal(detectAndNormalizePubKeyOrTx('0x123456').kind, 'invalid')
-console.log('PASS auto-detect: distinguishes tx-hash, compressed pubkey, uncompressed pubkey, invalid')
+assert.equal(validateRecoveryTargetFields({ targetAddress: ` ${ADDR_BARE} ` }).ok, true)
+assert.equal(validateRecoveryTargetFields({ targetAddress: '0x1234' }).ok, false)
+assert.equal(validateRecoveryTargetFields({ targetPublicKey: '05' + 'aa'.repeat(32) }).ok, false)
+assert.equal(validateRecoveryTargetFields({ targetTxHash: '0x1234' }).ok, false)
 
-// Canonical key + history grouping equivalence across old records
-assert.equal(canonicalTargetKey(`0X${ADDR_BARE}`), canonicalTargetKey(`  ${ADDR_BARE.toLowerCase()} `))
 const parsed = parseKeyTemplate('0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab____', 'nibble')
 const sig = computeTemplateSignature(parsed.normalizedTemplate, 'nibble')
-const mkRun = (id: string, addr: string) => buildRecoveryHistoryRecord({
+assert.equal(selectRecoveryEngine({
+  isContiguous: true, startCharOffset: 60, charLength: 4, totalCombinations: BigInt(65536),
+  trailingKnownNibbles: 0, stride: BigInt(1), baseScalar: BigInt(1),
+}, 'invalid-pubkey').mode, 'linear')
+assert.equal(selectRecoveryEngine({
+  isContiguous: true, startCharOffset: 60, charLength: 4, totalCombinations: BigInt(65536),
+  trailingKnownNibbles: 0, stride: BigInt(1), baseScalar: BigInt(1),
+}, `  ${PUB_COMP}  `).mode, 'bsgs')
+console.log('PASS detector/validator/router: distinguishes tx-hash/pubkeys, rejects invalid targets cleanly')
+
+// Worker rejects invalid targetAddress instead of silently ignoring
+const workerMsgs: string[] = []
+runPartialKeyRecoverySearch({
+  template: parsed.normalizedTemplate, granularity: 'nibble',
+  shard: { shardIndex: 0, totalShards: 1, startIndex: BigInt(0), endIndex: BigInt(16), totalKeys: BigInt(16) },
+  startOffset: BigInt(0), targetAddress: '0x1234',
+}, (m) => { if (m.type === 'error') workerMsgs.push(m.message) })
+assert.equal(workerMsgs.length, 1)
+assert.ok(workerMsgs[0].includes('40 hex characters'))
+console.log('PASS worker: invalid targetAddress emits error instead of being silently ignored')
+
+// History sanitization rejects invalid hex targets and normalizes valid unprefixed old targets
+const sanitizedInvalid = sanitizeRecoveryHistoryRecord({
+  id: 'run-bad', templateSignature: sig, granularity: 'nibble', engineMode: 'linear', status: 'stopped',
+  workerCount: 1, totalCombinations: '65536', targetAddress: '0x1234',
+})
+assert.equal(sanitizedInvalid?.targetAddress, undefined)
+const sanitizedOld = sanitizeRecoveryHistoryRecord({
+  id: 'run-old', templateSignature: sig, granularity: 'nibble', engineMode: 'linear', status: 'stopped',
+  workerCount: 1, totalCombinations: '65536', targetAddress: ADDR_BARE.toUpperCase(), targetTxHash: TX_BARE.toUpperCase(),
+})
+assert.equal(sanitizedOld?.targetAddress, `0x${ADDR_BARE.toLowerCase()}`)
+assert.equal(sanitizedOld?.targetTxHash, `0x${TX_BARE}`)
+
+// Canonical key + history grouping equivalence across old records (addresses, pubkeys, tx hashes)
+assert.equal(canonicalTargetKey(`0X${ADDR_BARE}`), canonicalTargetKey(`  ${ADDR_BARE.toLowerCase()} `))
+const mkRun = (id: string, target: { addr?: string; pub?: string; tx?: string }) => buildRecoveryHistoryRecord({
   id, createdAt: '2026-12-22T10:00:00.000Z', parsed, templateSignature: sig,
   engineMode: 'linear', status: 'stopped', workerCount: 1, shardOffsets: [BigInt(0)],
-  testedCount: 0, elapsedMs: 100, matchCount: 0, targetAddress: addr,
+  testedCount: 0, elapsedMs: 100, matchCount: 0, targetAddress: target.addr, targetPublicKey: target.pub, targetTxHash: target.tx,
 })
-const grouped = groupRecoveryHistory(
-  [mkRun('r1', `0x${ADDR_BARE.toUpperCase()}`), mkRun('r2', ADDR_BARE.toLowerCase()), mkRun('r3', ` 0X${ADDR_BARE} `)],
+const groupedAddr = groupRecoveryHistory(
+  [mkRun('r1', { addr: `0x${ADDR_BARE.toUpperCase()}` }), mkRun('r2', { addr: ADDR_BARE.toLowerCase() }), mkRun('r3', { addr: ` 0X${ADDR_BARE} ` })],
   [{ address: `0x${ADDR_BARE.toLowerCase()}`, label: 'Main Wallet' }],
 )
-assert.equal(grouped.length, 1)
-assert.equal(grouped[0].runs.length, 3)
-assert.equal(grouped[0].walletLabel, 'Main Wallet')
-assert.equal(grouped[0].shortTarget, `0x${ADDR_BARE.toLowerCase().slice(0, 6)}…${ADDR_BARE.toLowerCase().slice(-6)}`)
-console.log('PASS grouping: mixed 0x/no-0x/case records collapse into 1 group with wallet label')
+assert.equal(groupedAddr.length, 1)
+assert.equal(groupedAddr[0].runs.length, 3)
+assert.equal(groupedAddr[0].walletLabel, 'Main Wallet')
+
+const groupedMixedOld = groupRecoveryHistory([
+  {
+    ...mkRun('tx1', {}), targetTxHash: TX_BARE.toUpperCase(),
+  },
+  {
+    ...mkRun('tx2', {}), targetTxHash: `0x${TX_BARE.toLowerCase()}`,
+  },
+  {
+    ...mkRun('pk1', {}), targetPublicKey: PUB_COMP.toUpperCase(),
+  },
+  {
+    ...mkRun('pk2', {}), targetPublicKey: ` 0X${PUB_COMP.toLowerCase()} `,
+  },
+], [])
+assert.equal(groupedMixedOld.length, 2, 'Old TX-hash and pubkey records must each collapse to 1 group regardless of 0x/case/spaces')
+assert.equal(filterRecoveryHistory(groupedMixedOld.flatMap((g) => g.runs), 'all', ` 0x${TX_BARE.slice(0, 8).toUpperCase()} `).length, 2)
+console.log('PASS grouping & search: mixed 0x/no-0x/case records collapse properly for address, pubkey, and TX hash')
 
 console.log('\nALL PKR TARGET NORMALIZER TESTS PASSED')

@@ -1,6 +1,7 @@
 // lib/partial-key-recovery/engine-selector.ts — Deterministic routing between Linear Stepper, BSGS (<=32-bit), and Pollard's Kangaroo
 import type { RecoveryEngineMode } from './history-types'
 import type { ContiguousBlankRange } from './recovery-types'
+import { normalizePublicKeyInput } from './target-normalizer'
 
 export const BSGS_MAX_BITS = 32
 export const BSGS_MAX_COMBINATIONS = BigInt(1) << BigInt(BSGS_MAX_BITS)
@@ -55,7 +56,7 @@ export const selectRecoveryEngine = (
   contiguousRange: ContiguousBlankRange | null,
   targetPublicKey: string,
 ): EngineSelectionResult => {
-  const hasPubKey = targetPublicKey.trim().length > 0
+  const hasPubKey = normalizePublicKeyInput(targetPublicKey).kind === 'public-key'
   if (!contiguousRange || !contiguousRange.isContiguous) {
     return {
       mode: 'linear',

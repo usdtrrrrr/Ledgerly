@@ -189,7 +189,9 @@ export type { RecoveryBsgsMeta } from './history-types'
 export {
   diffFillInChars,
   formatBlankPositionsHeader,
+  formatElapsedLabel,
   formatSampleTimeText,
+  RECOVERY_SAVE_STATE_LABEL,
   type FillInCharDiff,
 } from './sample-format'
 
@@ -199,6 +201,7 @@ export {
   normalizePublicKeyInput,
   normalizeTargetAddressInput,
   normalizeTxHashInput,
+  validateRecoveryTargetFields,
   type DetectedTargetKind,
   type NormalizedTargetResult,
 } from './target-normalizer'

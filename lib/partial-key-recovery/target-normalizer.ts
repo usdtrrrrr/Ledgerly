@@ -173,3 +173,23 @@ export const canonicalTargetKey = (raw: string | undefined): string => {
   const bare = stripPrefixAndWhitespace(raw)
   return HEX_ONLY_RE.test(bare) && bare.length > 0 ? `0x${bare}` : ''
 }
+
+export const validateRecoveryTargetFields = (fields: {
+  readonly targetAddress?: unknown
+  readonly targetPublicKey?: unknown
+  readonly targetTxHash?: unknown
+}): { readonly ok: true } | { readonly ok: false; readonly error: string } => {
+  if (typeof fields.targetAddress === 'string' && fields.targetAddress.trim()) {
+    const res = normalizeTargetAddressInput(fields.targetAddress)
+    if (!res.isValid) return { ok: false, error: res.error ?? 'Invalid target address' }
+  }
+  if (typeof fields.targetPublicKey === 'string' && fields.targetPublicKey.trim()) {
+    const res = normalizePublicKeyInput(fields.targetPublicKey)
+    if (!res.isValid) return { ok: false, error: res.error ?? 'Invalid target public key' }
+  }
+  if (typeof fields.targetTxHash === 'string' && fields.targetTxHash.trim()) {
+    const res = normalizeTxHashInput(fields.targetTxHash)
+    if (!res.isValid) return { ok: false, error: res.error ?? 'Invalid target TX hash' }
+  }
+  return { ok: true }
+}

@@ -2,6 +2,7 @@
 import { createTemplateBatchStepper } from './batch-stepper'
 import { indexToFillIn } from './enumerator'
 import { parseKeyTemplate } from './key-template'
+import { normalizeTargetAddressInput } from './target-normalizer'
 import type {
   PartialKeyRecoveryLogSample,
   PartialKeyRecoveryWorkerMessage,
@@ -22,7 +23,12 @@ export const runPartialKeyRecoverySearch = (
   }
 
   const { shard, startOffset, targetAddress, matchAddresses } = payload
-  const normalizedTarget = targetAddress ? targetAddress.trim().toLowerCase() : undefined
+  const addrCheck = normalizeTargetAddressInput(targetAddress ?? '')
+  if (!addrCheck.isValid) {
+    postMessageFn({ type: 'error', message: addrCheck.error ?? 'Invalid target address' })
+    return
+  }
+  const normalizedTarget = addrCheck.kind === 'address' ? addrCheck.normalized : undefined
   const stepper = createTemplateBatchStepper(parsed, normalizedTarget, matchAddresses)
 
   let currentOffset = startOffset >= shard.startIndex && startOffset <= shard.endIndex ? startOffset : shard.startIndex

@@ -52,6 +52,11 @@ const createDefaultWorker = (): Worker | null => {
   }
 }
 
+const idlePoolHandle = (): PartialKeyRecoveryPoolHandle => ({
+  shards: [], engineMode: 'linear', isKangaroo: false, isBsgs: false,
+  pause: () => {}, resume: () => {}, stop: () => {}, getCurrentOffsets: () => [],
+})
+
 export const startPartialKeyRecoveryPool = (
   options: PartialKeyRecoveryPoolOptions,
 ): PartialKeyRecoveryPoolHandle => {
@@ -63,11 +68,16 @@ export const startPartialKeyRecoveryPool = (
   const parsed = parseKeyTemplate(template, granularity)
   if (!parsed.isValid) {
     setTimeout(() => onError?.(parsed.error ?? 'Invalid template'), 0)
-    return { shards: [], engineMode: 'linear', isKangaroo: false, isBsgs: false, pause: () => {}, resume: () => {}, stop: () => {}, getCurrentOffsets: () => [] }
+    return idlePoolHandle()
   }
 
   const normAddrRes = normalizeTargetAddressInput(targetAddress ?? '')
   const normPubRes = normalizePublicKeyInput(targetPublicKey ?? '')
+  if (!normAddrRes.isValid || !normPubRes.isValid) {
+    const errMsg = normAddrRes.error ?? normPubRes.error ?? 'Invalid target configuration'
+    setTimeout(() => onError?.(errMsg), 0)
+    return idlePoolHandle()
+  }
   const normTargetAddress = normAddrRes.kind === 'address' ? normAddrRes.normalized : undefined
   const normTargetPublicKey = normPubRes.kind === 'public-key' ? normPubRes.normalized : ''
   const contiguousRange = findContiguousBlankRange(parsed)
@@ -84,9 +94,7 @@ export const startPartialKeyRecoveryPool = (
 
   const terminateAll = (): void => {
     bsgsFallback?.stop(); bsgsFallback = null
-    for (const w of workers) {
-      try { w.postMessage({ type: 'stop' } satisfies PartialKeyWorkerCommand); w.terminate() } catch { /* ignore */ }
-    }
+    for (const w of workers) { try { w.postMessage({ type: 'stop' } satisfies PartialKeyWorkerCommand); w.terminate() } catch { /* ignore */ } }
   }
 
   if (isBsgs && normTargetPublicKey) {
@@ -99,44 +107,35 @@ export const startPartialKeyRecoveryPool = (
         if (msg.type === 'bsgs-progress') {
           onBsgsProgress?.({ phase: msg.phase, babyStepsBuilt: msg.babyStepsBuilt, babyStepsTotal: msg.babyStepsTotal, giantStepsDone: msg.giantStepsDone, maxGiantSteps: msg.maxGiantSteps, ratePerSec: msg.ratePerSec, elapsedMs: msg.elapsedMs, estMemoryKb: msg.estMemoryKb })
         } else if (msg.type === 'match') {
-          anyFound = true
-          onMatch?.(0, msg.foundKey, msg.derivedAddress, BigInt(msg.index))
+          anyFound = true; onMatch?.(0, msg.foundKey, msg.derivedAddress, BigInt(msg.index))
         } else if (msg.type === 'finished') {
-          hasFinished = true; isStopped = true; terminateAll()
-          onFinished?.(msg.found || anyFound, msg.testedCount)
-        } else if (msg.type === 'error') {
-          onError?.(msg.message)
-        }
+          hasFinished = true; isStopped = true; terminateAll(); onFinished?.(msg.found || anyFound, msg.testedCount)
+        } else if (msg.type === 'error') onError?.(msg.message)
       }
       worker.onerror = (err: ErrorEvent) => onError?.(err.message || 'BSGS worker failure')
       worker.postMessage({ type: 'start-bsgs', template, granularity, targetPublicKey: normTargetPublicKey } satisfies PartialKeyWorkerCommand)
     } else {
       bsgsFallback = startBsgsSearch({
-        targetPublicKey: normTargetPublicKey,
-        range: contiguousRange,
-        onProgress: (p) => onBsgsProgress?.(p),
+        targetPublicKey: normTargetPublicKey, range: contiguousRange, onProgress: (p) => onBsgsProgress?.(p), onError,
         onMatch: (sol, total) => { anyFound = true; onMatch?.(0, sol.privateKeyHex, sol.derivedAddress, sol.scalarX); shardTested[0] = total },
         onFinished: (found, total) => { hasFinished = true; isStopped = true; onFinished?.(found || anyFound, total) },
-        onError,
       })
     }
     return {
       shards, engineMode: 'bsgs', isKangaroo: false, isBsgs: true,
       pause: () => { bsgsFallback?.pause(); workers.forEach((w) => w.postMessage({ type: 'pause' } satisfies PartialKeyWorkerCommand)) },
       resume: () => { bsgsFallback?.resume(); workers.forEach((w) => w.postMessage({ type: 'resume' } satisfies PartialKeyWorkerCommand)) },
-      stop: () => { isStopped = true; terminateAll() },
-      getCurrentOffsets: () => [...activeOffsets],
+      stop: () => { isStopped = true; terminateAll() }, getCurrentOffsets: () => [...activeOffsets],
     }
   }
 
   let kangarooSession: KangarooSessionHandle | null = null
   if (isKangaroo && normTargetPublicKey) {
     kangarooSession = createKangarooSession({
-      targetPublicKey: normTargetPublicKey, range: contiguousRange, workerCount: Math.max(1, workerCount),
+      targetPublicKey: normTargetPublicKey, range: contiguousRange, workerCount: Math.max(1, workerCount), onError,
       onProgress: (jumps, rate, dpCount) => onKangarooProgress?.(jumps, rate, dpCount),
       onMatch: (foundKey, derivedAddress) => { anyFound = true; onMatch?.(0, foundKey, derivedAddress, BigInt(0)) },
       onFinished: (found) => { hasFinished = true; isStopped = true; terminateAll(); onFinished?.(found, shardTested.reduce((a, b) => a + b, 0)) },
-      onError,
     })
   }
 
@@ -165,9 +164,7 @@ export const startPartialKeyRecoveryPool = (
       if (normTargetAddress) completeLinearShard(idx, msg.testedCount, true)
     } else if (msg.type === 'finished') {
       activeOffsets[idx] = BigInt(msg.finalOffset); completeLinearShard(idx, msg.testedCount, msg.found)
-    } else if (msg.type === 'error') {
-      onError?.(msg.message)
-    }
+    } else if (msg.type === 'error') onError?.(msg.message)
   }
 
   const kangarooCmds = kangarooSession?.getCommands() ?? []
@@ -178,22 +175,14 @@ export const startPartialKeyRecoveryPool = (
       workers.push(worker)
       worker.onmessage = (ev: MessageEvent<PartialKeyRecoveryWorkerMessage>) => handleMessage(idx, ev.data)
       worker.onerror = (err: ErrorEvent) => onError?.(err.message || 'Recovery worker failure')
-      if (isKangaroo && kangarooCmds[idx]) {
-        worker.postMessage(kangarooCmds[idx])
-      } else {
-        worker.postMessage({
-          type: 'start', template, granularity, shardIndex: shard.shardIndex, totalShards: shard.totalShards,
-          startIndex: shard.startIndex.toString(), endIndex: shard.endIndex.toString(), startOffset: startOff.toString(),
-          ...(normTargetAddress ? { targetAddress: normTargetAddress } : {}),
-          ...(matchAddresses?.length ? { matchAddresses } : {}),
-        } satisfies PartialKeyWorkerCommand)
-      }
+      if (isKangaroo && kangarooCmds[idx]) { worker.postMessage(kangarooCmds[idx]); return }
+      worker.postMessage({
+        type: 'start', template, granularity, shardIndex: shard.shardIndex, totalShards: shard.totalShards,
+        startIndex: shard.startIndex.toString(), endIndex: shard.endIndex.toString(), startOffset: startOff.toString(),
+        ...(normTargetAddress ? { targetAddress: normTargetAddress } : {}), ...(matchAddresses?.length ? { matchAddresses } : {}),
+      } satisfies PartialKeyWorkerCommand)
     } else {
-      setTimeout(() => {
-        if (!isStopped) {
-          runPartialKeyRecoverySearch({ template, granularity, shard, startOffset: startOff, targetAddress: normTargetAddress, matchAddresses }, (m) => handleMessage(idx, m))
-        }
-      }, 10)
+      setTimeout(() => { if (!isStopped) runPartialKeyRecoverySearch({ template, granularity, shard, startOffset: startOff, targetAddress: normTargetAddress, matchAddresses }, (m) => handleMessage(idx, m)) }, 10)
     }
   })
 

@@ -4,30 +4,19 @@
 import React, { useCallback, useState } from 'react'
 import { Activity, ArrowDownRight, Pause, Play, Sparkles, Trash2 } from 'lucide-react'
 import { PartialKeyRecoveryWorkerCard } from '@/components/vault/partial-key-recovery-worker-card'
-import { computeBigIntPercent, formatRecoveryDuration, type RecoveryMatchSaveState, type RecoveryWorkerLogSnapshot } from '@/lib/partial-key-recovery'
+import {
+  computeBigIntPercent,
+  formatElapsedLabel,
+  formatRecoveryDuration,
+  RECOVERY_SAVE_STATE_LABEL,
+  type RecoveryWorkerLogSnapshot,
+} from '@/lib/partial-key-recovery'
 
 export interface PartialKeyRecoveryActivityLogProps {
   readonly snapshot: RecoveryWorkerLogSnapshot
   readonly onTogglePauseLog: () => void
   readonly onClearLog: () => void
   readonly onJumpToMatches?: () => void
-}
-
-const formatElapsedLabel = (elapsedMs: number): string => {
-  const sec = Math.max(0, elapsedMs) / 1000
-  if (sec >= 60) {
-    const mins = Math.floor(sec / 60)
-    const rem = (sec % 60).toFixed(0).padStart(2, '0')
-    return `${mins}m ${rem}s`
-  }
-  return `${sec.toFixed(1)}s`
-}
-
-const SAVE_STATE_LABEL: Record<RecoveryMatchSaveState, string> = {
-  saved: 'Saved',
-  saving: 'Saving',
-  'not-saved': 'Not saved',
-  'not-synced': 'Not synced',
 }
 
 export const PartialKeyRecoveryActivityLog = ({
@@ -37,20 +26,21 @@ export const PartialKeyRecoveryActivityLog = ({
   onJumpToMatches,
 }: PartialKeyRecoveryActivityLogProps): React.ReactElement => {
   const [expandedWorkerId, setExpandedWorkerId] = useState<number | null>(null)
-
   const handleToggleWorker = useCallback((workerId: number): void => {
     setExpandedWorkerId((prev) => (prev === workerId ? null : workerId))
   }, [])
-
   const canClear = snapshot.recentMatches.length > 0 || snapshot.workers.some((w) => w.events.length > 0)
   const spacePct = computeBigIntPercent(BigInt(snapshot.totalTested), snapshot.totalCombinations)
 
   return (
     <section className="p-3.5 bg-slate-900/60 border border-slate-800 rounded-lg space-y-3 overflow-x-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="inline-flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Activity className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           <h3 className="font-semibold text-slate-100 truncate">Live Worker Activity Log</h3>
+          <span className="font-mono tabular-nums text-[11px] text-amber-300/90">
+            {snapshot.blankPositionsLabel ?? 'Blanks: none'}
+          </span>
           <span className="font-mono tabular-nums text-[11px] text-slate-400">
             Elapsed {formatElapsedLabel(snapshot.elapsedMs)}
           </span>
@@ -103,14 +93,7 @@ export const PartialKeyRecoveryActivityLog = ({
           <div className="text-sm font-semibold text-slate-100 truncate">
             {snapshot.engineMode === 'bsgs'
               ? `${(snapshot.bsgsPhase === 'giant' ? snapshot.bsgsGiantDone ?? 0 : snapshot.bsgsBabyBuilt ?? 0).toLocaleString()} / ${(snapshot.bsgsPhase === 'giant' ? snapshot.bsgsMaxGiant ?? 0 : snapshot.bsgsBabyTotal ?? 0).toLocaleString()}`
-              : (
-                <>
-                  {snapshot.totalTested.toLocaleString()}{' '}
-                  {snapshot.engineMode === 'kangaroo' && snapshot.kangarooExpectedSteps > 0
-                    ? `(~${Math.min(100, Math.round((snapshot.totalTested / snapshot.kangarooExpectedSteps) * 100))}%)`
-                    : `(${spacePct.toFixed(1)}%)`}
-                </>
-              )}
+              : `${snapshot.totalTested.toLocaleString()} ${snapshot.engineMode === 'kangaroo' && snapshot.kangarooExpectedSteps > 0 ? `(~${Math.min(100, Math.round((snapshot.totalTested / snapshot.kangarooExpectedSteps) * 100))}%)` : `(${spacePct.toFixed(1)}%)`}`}
           </div>
         </div>
         <div className="p-2 rounded bg-slate-950/80 border border-slate-800/80 min-w-0">
@@ -137,17 +120,12 @@ export const PartialKeyRecoveryActivityLog = ({
             <a
               key={m.id}
               href="#pkr-matches-section"
-              onClick={(e) => {
-                if (onJumpToMatches) {
-                  e.preventDefault()
-                  onJumpToMatches()
-                }
-              }}
+              onClick={(e) => { if (onJumpToMatches) { e.preventDefault(); onJumpToMatches() } }}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/60 max-w-full truncate"
               title={`Jump to Matches (${m.address})`}
             >
               <span className="truncate">{m.address.slice(0, 10)}…{m.address.slice(-4)}</span>
-              <span className="text-slate-300 shrink-0">S#{m.shardIndex + 1} · {SAVE_STATE_LABEL[m.saveState]}</span>
+              <span className="text-slate-300 shrink-0">S#{m.shardIndex + 1} · {RECOVERY_SAVE_STATE_LABEL[m.saveState]}</span>
               <ArrowDownRight className="w-3 h-3 shrink-0" />
             </a>
           ))}
@@ -155,14 +133,8 @@ export const PartialKeyRecoveryActivityLog = ({
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {snapshot.workers.map((worker) => (
-          <PartialKeyRecoveryWorkerCard
-            key={worker.workerId}
-            worker={worker}
-            blankPositionsLabel={snapshot.blankPositionsLabel}
-            isExpanded={expandedWorkerId === worker.workerId}
-            onToggleExpand={handleToggleWorker}
-          />
+        {snapshot.workers.map((w) => (
+          <PartialKeyRecoveryWorkerCard key={w.workerId} worker={w} blankPositionsLabel={snapshot.blankPositionsLabel} isExpanded={expandedWorkerId === w.workerId} onToggleExpand={handleToggleWorker} />
         ))}
       </div>
     </section>

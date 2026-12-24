@@ -46,3 +46,20 @@ export const diffFillInChars = (
   }
   return out
 }
+
+export const formatElapsedLabel = (elapsedMs: number): string => {
+  const sec = Math.max(0, elapsedMs) / 1000
+  if (sec >= 60) {
+    const mins = Math.floor(sec / 60)
+    const rem = (sec % 60).toFixed(0).padStart(2, '0')
+    return `${mins}m ${rem}s`
+  }
+  return `${sec.toFixed(1)}s`
+}
+
+export const RECOVERY_SAVE_STATE_LABEL: Record<'not-saved' | 'saving' | 'saved' | 'not-synced', string> = {
+  saved: 'Saved',
+  saving: 'Saving',
+  'not-saved': 'Not saved',
+  'not-synced': 'Not synced',
+}

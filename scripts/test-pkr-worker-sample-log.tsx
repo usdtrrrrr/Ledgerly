@@ -15,10 +15,12 @@ const run = async (): Promise<void> => {
     { createRoot },
     pkr,
     { PartialKeyRecoveryWorkerCard },
+    { PartialKeyRecoveryActivityLog },
   ] = await Promise.all([
     import('react-dom/client'),
     import('../lib/partial-key-recovery'),
     import('../components/vault/partial-key-recovery-worker-card'),
+    import('../components/vault/partial-key-recovery-activity-log'),
   ])
 
   const host = document.createElement('div')
@@ -63,7 +65,7 @@ const run = async (): Promise<void> => {
     ])
     console.log('PASS diffFillInChars: highlights changed positions only')
 
-    // Verify UI card: blank positions header, changed char highlights, full address on tap/copy
+    // Verify UI card: blank positions header, changed char highlights, full address on tap/copy, and 4Hz limit
     let copiedText = ''
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -92,7 +94,17 @@ const run = async (): Promise<void> => {
       { totalTested: 2, keysPerSec: 1000, elapsedMs: 200, etaSeconds: 10 },
       { address: scat.sample.address, offset: '1', timeMs: 1700000000250, fillIn: '00a1' },
     )
+    assert.notEqual(pkr.flushRecoveryLogIfDue(logState, 100), null, 'First flush should emit immediately')
+    assert.equal(pkr.flushRecoveryLogIfDue(logState, 200), null, 'Should throttle flush within 250ms (<4Hz limit)')
+    assert.notEqual(pkr.flushRecoveryLogIfDue(logState, 360), null, 'Should flush after >=250ms (max 4 updates/s)')
     const snap = pkr.forceRecoveryLogSnapshot(logState, 1000)
+
+    await act(async () => {
+      root.render(
+        <PartialKeyRecoveryActivityLog snapshot={snap} onTogglePauseLog={() => {}} onClearLog={() => {}} />,
+      )
+    })
+    assert.ok(host.textContent?.includes('Blanks: pos 60–63'), 'ActivityLog header must list blank positions')
 
     await act(async () => {
       root.render(
@@ -116,13 +128,16 @@ const run = async (): Promise<void> => {
     await act(async () => { addrBtn.click() })
     assert.equal(copiedText, scat.sample.address, 'Tap/copy must copy full derived address')
     assert.ok(newestRow.textContent?.includes(scat.sample.address), 'Tap must reveal full derived address')
-    console.log('PASS UI: blank positions header, changed char highlights, tap/copy full address verified')
+    console.log('PASS UI: blank positions header, changed char highlights, 4Hz cap, and tap/copy full address verified')
 
     // Verify memory-only: no persistence, sync, or console calls
     const checkedFiles = [
       'lib/partial-key-recovery/sample-format.ts',
       'lib/partial-key-recovery/worker-log.ts',
       'lib/partial-key-recovery/worker-runner.ts',
+      'lib/partial-key-recovery/worker.ts',
+      'components/vault/use-partial-key-recovery-log.ts',
+      'components/vault/partial-key-recovery-activity-log.tsx',
       'components/vault/partial-key-recovery-sample-row.tsx',
       'components/vault/partial-key-recovery-worker-card.tsx',
     ]
@@ -130,7 +145,7 @@ const run = async (): Promise<void> => {
       const content = readFileSync(f, 'utf8')
       assert.equal(/localStorage|sessionStorage|indexedDB|fetch\(|console\./.test(content), false, `${f} must be memory-only with zero console logs`)
     }
-    console.log('PASS memory-only: zero localStorage/sessionStorage/indexedDB/fetch/console in sample log pipeline')
+    console.log('PASS memory-only: zero localStorage/sessionStorage/indexedDB/fetch/console in sample log & worker pipeline')
     console.log('\nALL WORKER SAMPLE LOG TESTS PASSED')
   } finally {
     await act(async () => { root.unmount() })

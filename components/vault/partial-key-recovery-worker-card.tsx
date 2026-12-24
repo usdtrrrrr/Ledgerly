@@ -86,7 +86,7 @@ const PartialKeyRecoveryWorkerCardInner = ({
 
         <div
           className="min-w-0 truncate whitespace-nowrap text-[10px] font-mono text-slate-300"
-          title={last ? `${last.fillIn ? `${last.fillIn} · ` : ''}${last.address} · #${last.offset}` : 'Waiting for sample'}
+          title={last ? `${last.fillIn ? `${last.fillIn} · ` : ''}${last.address} · #${last.offset} · ${last.timeText}` : 'Waiting for sample'}
         >
           {last ? (
             <>
@@ -94,6 +94,7 @@ const PartialKeyRecoveryWorkerCardInner = ({
               <span className="text-slate-200">{last.address.slice(0, 10)}…{last.address.slice(-4)}</span>
               <span className="text-slate-500"> · </span>
               <span className="text-sky-300">#{last.offset}</span>
+              <span className="text-slate-500"> · {last.timeText}</span>
             </>
           ) : (
             <span className="text-slate-500">Waiting for sample…</span>

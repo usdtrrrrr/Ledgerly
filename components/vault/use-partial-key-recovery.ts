@@ -11,7 +11,7 @@ import {
   buildRecoveryHistoryRecord, clearSavedRecoveryProgress, computeSpeedEstimate,
   computeTemplateSignature, createRecoveryShards, detectAndNormalizePubKeyOrTx,
   findContiguousBlankRange, formatBlankPositionsHeader, isRecordResumable, isRunActiveElsewhereRecently,
-  normalizeTargetAddressInput, parseKeyTemplate, selectRecoveryEngine, startPartialKeyRecoveryPool,
+  normalizePublicKeyInput, normalizeTargetAddressInput, parseKeyTemplate, selectRecoveryEngine, startPartialKeyRecoveryPool,
   type KeyGranularity, type PartialKeyRecoveryPoolHandle,
   type RecoveryEngineMode, type RecoveryHistoryRecord, type RecoveryHistoryStatus,
 } from '@/lib/partial-key-recovery'
@@ -88,7 +88,8 @@ export const usePartialKeyRecovery = ({
 
   const addrCheck = useMemo(() => normalizeTargetAddressInput(targetAddress), [targetAddress])
   const secondaryCheck = useMemo(() => detectAndNormalizePubKeyOrTx(txRes.targetTxHash || txRes.targetPublicKey), [txRes.targetTxHash, txRes.targetPublicKey])
-  const isTargetInvalid = !addrCheck.isValid || secondaryCheck.kind === 'invalid'
+  const pubCheck = useMemo(() => normalizePublicKeyInput(txRes.targetPublicKey), [txRes.targetPublicKey])
+  const isTargetInvalid = !addrCheck.isValid || secondaryCheck.kind === 'invalid' || !pubCheck.isValid
   const ownEvmAddresses = useMemo(() => wallets.filter((w) => w.address.startsWith('0x')).map((w) => w.address.toLowerCase()), [wallets])
   const effectiveSpeed = ratePerSec > 0 ? ratePerSec : BASELINE_SPEED * activeWorkerCount
   const shards = useMemo(
@@ -109,13 +110,13 @@ export const usePartialKeyRecovery = ({
       shardOffsets: shardOffsetsRef.current, testedCount: testedTotal,
       elapsedMs: Math.max(0, Date.now() - runStartMsRef.current), matchCount: runMatchCountRef.current,
       targetAddress: addrCheck.normalized || undefined,
-      targetPublicKey: txRes.targetPublicKey.trim() || undefined,
+      targetPublicKey: pubCheck.normalized || undefined,
       targetTxHash: secondaryCheck.kind === 'tx-hash' ? secondaryCheck.normalized : undefined,
       kangarooMeta: runEngineRef.current === 'kangaroo' ? kangarooMetaRef.current : undefined,
       bsgsMeta: runEngineRef.current === 'bsgs' ? bsgsMetaRef.current : undefined,
     })
     historyStore.commitRecord(rec, { force, rawTemplate: parsed.normalizedTemplate })
-  }, [historyStore, parsed, templateSig, addrCheck.normalized, txRes.targetPublicKey, secondaryCheck])
+  }, [historyStore, parsed, templateSig, addrCheck.normalized, pubCheck.normalized, secondaryCheck])
 
   const workerLog = usePartialKeyRecoveryLog(shards, parsed.totalCombinations)
   const { syncIdleShards, startRunLog, pushShardProgress, pushKangarooProgress, pushBsgsProgress, recordMatchLog, updateMatchSaveLogState, setRunLogStatus } = workerLog
@@ -138,7 +139,7 @@ export const usePartialKeyRecovery = ({
 
   const launchPool = useCallback((resumeSaved: boolean, overrideRecord?: RecoveryHistoryRecord): void => {
     if (!parsed.isValid || isTargetInvalid) {
-      if (isTargetInvalid) setErrorMsg(addrCheck.error ?? secondaryCheck.error ?? 'Invalid target configuration')
+      if (isTargetInvalid) setErrorMsg(addrCheck.error ?? pubCheck.error ?? secondaryCheck.error ?? 'Invalid target configuration')
       return
     }
     const targetRec = resumeSaved ? (overrideRecord ?? activeResumeRecord) : null
@@ -161,8 +162,7 @@ export const usePartialKeyRecovery = ({
     const kExpected = engine === 'kangaroo' && contiguousRange ? Math.ceil(2 * Math.sqrt(Number(contiguousRange.totalCombinations))) : 0
 
     const runId = canUseRec && targetRec ? targetRec.id : `pkr-run-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-    historyStore.activeRunIdRef.current = runId
-    historyStore.setLiveRunId(runId)
+    historyStore.activeRunIdRef.current = runId; historyStore.setLiveRunId(runId)
     runCreatedAtRef.current = canUseRec && targetRec ? targetRec.createdAt : nowVietnamIsoString()
     runWorkerCountRef.current = activeWc; runEngineRef.current = engine
     runMatchCountRef.current = canUseRec && targetRec ? targetRec.matchCount : 0
@@ -181,7 +181,7 @@ export const usePartialKeyRecovery = ({
     const normTarget = addrCheck.normalized || undefined
     poolRef.current = startPartialKeyRecoveryPool({
       template: parsed.normalizedTemplate, granularity, workerCount: activeWc,
-      targetAddress: normTarget, targetPublicKey: engine === 'kangaroo' || engine === 'bsgs' ? txRes.targetPublicKey.trim() : undefined,
+      targetAddress: normTarget, targetPublicKey: engine === 'kangaroo' || engine === 'bsgs' ? (pubCheck.normalized || undefined) : undefined,
       matchAddresses: normTarget ? undefined : ownEvmAddresses, savedOffsets: resOffsets,
       onProgress: (shardIdx, sTested, offset, rate, sample) => {
         shardTestedRef.current[shardIdx] = sTested; shardRatesRef.current[shardIdx] = rate; shardOffsetsRef.current[shardIdx] = offset
@@ -229,7 +229,7 @@ export const usePartialKeyRecovery = ({
         historyStore.setLiveRunId(null); setResumedWorkers(null); setErrorMsg(msg); setStatus('stopped'); setRunLogStatus('stopped')
       },
     })
-  }, [parsed, isTargetInvalid, addrCheck, secondaryCheck, activeResumeRecord, templateSig, syncedWorkersCount, engineSelection, contiguousRange, historyStore, startRunLog, commitSnapshot, txRes.targetPublicKey, ownEvmAddresses, granularity, effectiveSpeed, pushShardProgress, pushBsgsProgress, pushKangarooProgress, handleDiscoveredMatch, setRunLogStatus, resetMatchesForRun])
+  }, [parsed, isTargetInvalid, addrCheck, pubCheck, secondaryCheck, activeResumeRecord, templateSig, syncedWorkersCount, engineSelection, contiguousRange, historyStore, startRunLog, commitSnapshot, ownEvmAddresses, granularity, effectiveSpeed, pushShardProgress, pushBsgsProgress, pushKangarooProgress, handleDiscoveredMatch, setRunLogStatus, resetMatchesForRun])
 
   const handlePause = (): void => {
     poolRef.current?.pause(); setStatus('paused'); setRunLogStatus('paused')

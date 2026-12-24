@@ -12,6 +12,7 @@ import {
   sanitizeRecoveryHistoryRecord,
   stripForbiddenTemplateFields,
   toRemoteSyncPayload,
+  validateRecoveryTargetFields,
   type RecoveryHistoryFilter,
   type RecoveryHistoryRecord,
 } from '@/lib/partial-key-recovery'
@@ -133,16 +134,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const query = (req.nextUrl.searchParams.get('q') ?? '').trim().slice(0, 120)
     const col = await getRecoveryHistoryCollection()
     const docs = await col.find(buildReadFilter(scope)).sort({ updatedAt: -1 }).limit(MAX_RECOVERY_HISTORY * 2).toArray()
-    const normalized = docs
-      .map((d) => sanitizeRecoveryHistoryRecord(d, 'synced'))
-      .filter((r): r is NonNullable<typeof r> => r !== null)
+    const normalized = docs.map((d) => sanitizeRecoveryHistoryRecord(d, 'synced')).filter((r): r is NonNullable<typeof r> => r !== null)
     const merged = mergeRecoveryHistory(normalized, [])
     await migrateLegacyDocs(col, docs, merged, scope.writeUserId)
     const filtered = filterRecoveryHistory(merged, filter, query)
-    return NextResponse.json(
-      { runs: filtered.map((r) => ({ ...toRemoteSyncPayload(r), source: 'synced' })) },
-      { headers: NO_STORE_HEADERS },
-    )
+    return NextResponse.json({ runs: filtered.map((r) => ({ ...toRemoteSyncPayload(r), source: 'synced' })) }, { headers: NO_STORE_HEADERS })
   } catch {
     return NextResponse.json({ runs: [], offline: true }, { status: 503, headers: NO_STORE_HEADERS })
   }
@@ -162,12 +158,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     let saved = 0
     for (const item of items) {
       if (!isRecord(item)) continue
+      const targetCheck = validateRecoveryTargetFields(item)
+      if (!targetCheck.ok) return NextResponse.json({ error: targetCheck.error }, { status: 400 })
       const doc = toDocument(item, scope.writeUserId)
       if (!doc) continue
       const existing = await col.findOne({ userId: scope.writeUserId, id: doc.id }, { projection: { _id: 0, updatedAt: 1 } })
-      if (existing && (Date.parse(doc.updatedAt) || 0) < (Date.parse(existing.updatedAt) || 0)) {
-        continue
-      }
+      if (existing && (Date.parse(doc.updatedAt) || 0) < (Date.parse(existing.updatedAt) || 0)) continue
       await col.updateOne({ userId: scope.writeUserId, id: doc.id }, { $set: doc }, { upsert: true })
       saved += 1
     }

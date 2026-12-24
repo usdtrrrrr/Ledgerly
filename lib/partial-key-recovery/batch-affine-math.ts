@@ -6,6 +6,7 @@ import {
   type AffinePoint,
 } from '../vanity-batch-affine'
 import type { BlankSlot } from './recovery-types'
+import { normalizeTargetAddressInput } from './target-normalizer'
 
 export const CURVE_N = secp256k1.CURVE.n
 export const BASE_POINT = secp256k1.ProjectivePoint.BASE
@@ -15,8 +16,9 @@ const FOUR = BigInt(4)
 const HEX_BYTES = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'))
 
 export const parseAddrBytes20 = (addr: string): Uint8Array | null => {
-  const clean = addr.trim().toLowerCase().replace(/^0x/, '')
-  if (!/^[0-9a-f]{40}$/.test(clean)) return null
+  const checked = normalizeTargetAddressInput(addr)
+  if (checked.kind !== 'address') return null
+  const clean = checked.bareHex
   const out = new Uint8Array(20)
   for (let i = 0; i < 20; i += 1) out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16)
   return out

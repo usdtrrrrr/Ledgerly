@@ -11,7 +11,6 @@ import {
 export interface PartialKeyRecoveryTargetBarProps {
   readonly targetAddress: string
   readonly onTargetAddressChange: (val: string) => void
-  readonly isTargetInvalid?: boolean
   readonly targetPublicKey: string
   readonly onTargetPublicKeyChange: (val: string) => void
   readonly targetTxHash: string
@@ -25,7 +24,7 @@ export interface PartialKeyRecoveryTargetBarProps {
 }
 
 export const PartialKeyRecoveryTargetBar: React.FC<PartialKeyRecoveryTargetBarProps> = ({
-  targetAddress, onTargetAddressChange, isTargetInvalid, targetPublicKey, onTargetPublicKeyChange,
+  targetAddress, onTargetAddressChange, targetPublicKey, onTargetPublicKeyChange,
   targetTxHash, onTargetTxHashChange, isResolvingTx, txResolveError, onResolveTxHash,
   contiguousRange, engineSelection, disabled = false,
 }) => {
@@ -33,7 +32,7 @@ export const PartialKeyRecoveryTargetBar: React.FC<PartialKeyRecoveryTargetBarPr
   const addrCheck = useMemo(() => normalizeTargetAddressInput(targetAddress), [targetAddress])
   const secondaryRaw = targetTxHash || targetPublicKey
   const secondaryCheck = useMemo(() => detectAndNormalizePubKeyOrTx(secondaryRaw), [secondaryRaw])
-  const addrInvalid = isTargetInvalid ?? !addrCheck.isValid
+  const addrInvalid = !addrCheck.isValid
   const routing = engineSelection ?? selectRecoveryEngine(contiguousRange, targetPublicKey)
   const routeTone = routing.mode === 'bsgs' || routing.mode === 'kangaroo'
     ? 'text-emerald-400'

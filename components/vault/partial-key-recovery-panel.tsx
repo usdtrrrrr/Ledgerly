@@ -91,35 +91,19 @@ export const PartialKeyRecoveryPanel = ({
       ) : (
         <>
           <PartialKeyRecoveryGrid
-            template={rec.template}
-            granularity={rec.granularity}
-            disabled={isRunningOrPaused}
-            error={rec.parsed.error}
-            onChangeTemplate={rec.setTemplate}
+            template={rec.template} granularity={rec.granularity} disabled={isRunningOrPaused}
+            error={rec.parsed.error} onChangeTemplate={rec.setTemplate}
           />
-
           <PartialKeyRecoveryStats
-            granularity={rec.granularity}
-            disabled={isRunningOrPaused}
-            onGranularityChange={rec.setGranularity}
-            parsed={rec.parsed}
-            estimate={rec.estimate}
+            granularity={rec.granularity} disabled={isRunningOrPaused}
+            onGranularityChange={rec.setGranularity} parsed={rec.parsed} estimate={rec.estimate}
           />
-
           <PartialKeyRecoveryTargetBar
-            targetAddress={rec.targetAddress}
-            onTargetAddressChange={rec.setTargetAddress}
-            isTargetInvalid={rec.isTargetInvalid}
-            targetPublicKey={rec.targetPublicKey}
-            onTargetPublicKeyChange={rec.setTargetPublicKey}
-            targetTxHash={rec.targetTxHash}
-            onTargetTxHashChange={rec.setTargetTxHash}
-            isResolvingTx={rec.isResolvingTx}
-            txResolveError={rec.txResolveError}
-            onResolveTxHash={rec.resolveTxHash}
-            contiguousRange={rec.contiguousRange}
-            engineSelection={rec.engineSelection}
-            disabled={isRunningOrPaused}
+            targetAddress={rec.targetAddress} onTargetAddressChange={rec.setTargetAddress}
+            targetPublicKey={rec.targetPublicKey} onTargetPublicKeyChange={rec.setTargetPublicKey}
+            targetTxHash={rec.targetTxHash} onTargetTxHashChange={rec.setTargetTxHash}
+            isResolvingTx={rec.isResolvingTx} txResolveError={rec.txResolveError} onResolveTxHash={rec.resolveTxHash}
+            contiguousRange={rec.contiguousRange} engineSelection={rec.engineSelection} disabled={isRunningOrPaused}
           />
 
       <div className="flex items-center justify-between p-2.5 rounded-md border border-slate-800 bg-slate-900/70 text-xs font-mono">
@@ -191,15 +175,10 @@ export const PartialKeyRecoveryPanel = ({
       )}
 
       <PartialKeyRecoveryHistoryPanel
-        history={rec.historyStore.history}
-        wallets={rec.wallets}
-        liveRunId={rec.historyStore.liveRunId}
-        syncState={rec.historyStore.syncState}
-        syncError={rec.historyStore.syncError}
-        templateSyncFailed={rec.historyStore.templateSyncFailed}
-        isLoadingRemote={rec.historyStore.isLoadingRemote}
-        notice={rec.historyStore.notice}
-        disabled={isRunningOrPaused}
+        history={rec.historyStore.history} wallets={rec.wallets} liveRunId={rec.historyStore.liveRunId}
+        syncState={rec.historyStore.syncState} syncError={rec.historyStore.syncError}
+        templateSyncFailed={rec.historyStore.templateSyncFailed} isLoadingRemote={rec.historyStore.isLoadingRemote}
+        notice={rec.historyStore.notice} disabled={isRunningOrPaused}
         onSyncNow={() => { void rec.historyStore.syncNow(false) }}
         onResumeRecord={(record) => { void rec.loadHistoryRun(record, 'resume') }}
         onLoadRerunRecord={(record) => { void rec.loadHistoryRun(record, 'rerun') }}

@@ -8,6 +8,7 @@ const PLANTED_ADDR = '0xfcad0b19bb29d4674531d6f115237e16afce377c'
 
 const run = async (): Promise<void> => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  Reflect.set(globalThis, 'React', React)
   const dom = setupHappyDomEnv({ width: 390, height: 844 })
   const [{ createRoot }, { VanitySectionTabs }, { PartialKeyRecoveryPanel }, { PartialKeyRecoveryMatchCard }] = await Promise.all([
     import('react-dom/client'),
@@ -70,16 +71,27 @@ const run = async (): Promise<void> => {
     assert.equal(startBtn.disabled, false, 'Start must never be blocked by high combination count / ETA')
     const targetInput = host.querySelector('#pkr-target-address')
     assert.ok(targetInput instanceof HTMLInputElement && targetInput.className.includes('text-base') && targetInput.className.includes('min-h-[44px]'))
+    await act(async () => { triggerReactInputChange(targetInput, `  ${PLANTED_ADDR.slice(2).toUpperCase()}  `) })
+    assert.ok(host.textContent?.includes('EVM Address'), 'Unprefixed spaced address shows detected type EVM Address')
+    const secInput = host.querySelector('input[placeholder*="TX hash"]')
+    assert.ok(secInput instanceof HTMLInputElement)
+    await act(async () => { triggerReactInputChange(secInput, 'bad-pub-or-tx') })
+    assert.ok(host.textContent?.includes('Enter a valid public key'), 'Secondary input shows clear error')
+    assert.equal(host.textContent?.includes('Invalid address'), false, 'Secondary error must not mark valid address invalid')
+    await act(async () => { triggerReactInputChange(secInput, `  02${'ab'.repeat(32)} `) })
+    assert.ok(host.textContent?.includes('Public Key (compressed)'))
+    await act(async () => { triggerReactInputChange(secInput, ` ${'cd'.repeat(32)} `) })
+    assert.ok(host.textContent?.includes('TX Hash'))
     await act(async () => { triggerReactInputChange(targetInput, 'invalid-hex') })
-    assert.ok(host.textContent?.includes('Enter a valid 40-hex 0x EVM address'))
-    console.log('PASS case 3: Warning-colored combination/ETA note renders without blocking Start; optional target address field validates cleanly')
+    assert.ok(host.textContent?.includes('Target address must contain only hex characters'))
+    console.log('PASS case 3: Warning-colored combination/ETA note renders without blocking Start; target/pubkey/TX fields show detected type or error cleanly')
 
     assert.ok(host.textContent?.includes('2 cores · 2 shards'), 'Panel syncs live with Vanity worker count')
     assert.ok(host.textContent?.includes('Live Worker Activity Log'), 'Live Worker Activity Log renders inside Key Recovery')
     const w1CardBtn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('W1') && b.textContent?.includes('Shard #1'))
     assert.ok(w1CardBtn instanceof HTMLButtonElement, 'W1 shard worker card must render')
     await act(async () => { w1CardBtn.click() })
-    assert.ok(host.textContent?.includes('Last 0 / 20 samples (W1'), 'Clicking shard worker card opens 20-sample drawer')
+    assert.ok(host.textContent?.includes('Last 0 / 20 (W1'), 'Clicking shard worker card opens 20-sample drawer')
 
     await act(async () => {
       root.render(

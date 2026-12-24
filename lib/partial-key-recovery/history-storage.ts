@@ -47,183 +47,114 @@ export const computeShardCheckpoints = (
     const remaining = sh.endIndex - clamped
     const isComplete = remaining === ZERO
     return {
-      shardIndex: sh.shardIndex,
-      startIndex: sh.startIndex.toString(),
-      endIndex: sh.endIndex.toString(),
-      currentOffset: clamped.toString(),
-      nextStartIndex: isComplete ? sh.endIndex.toString() : clamped.toString(),
-      remaining: remaining.toString(),
-      isComplete,
+      shardIndex: sh.shardIndex, startIndex: sh.startIndex.toString(), endIndex: sh.endIndex.toString(),
+      currentOffset: clamped.toString(), nextStartIndex: isComplete ? sh.endIndex.toString() : clamped.toString(),
+      remaining: remaining.toString(), isComplete,
     }
   })
   const summary = computeSummaryFromShards(shardRanges)
-  return {
-    shardRanges,
-    overallNextStartIndex: summary.overallNextStartIndex,
-    evaluatedCount: BigInt(summary.evaluatedCount),
-  }
+  return { shardRanges, overallNextStartIndex: summary.overallNextStartIndex, evaluatedCount: BigInt(summary.evaluatedCount) }
 }
 
 export const isRecordResumable = (record: RecoveryHistoryRecord): boolean =>
-  record.engineMode === 'linear' &&
-  record.status !== 'finished' &&
-  record.overallNextStartIndex !== null &&
-  record.shardRanges.some((s) => !s.isComplete)
+  record.engineMode === 'linear' && record.status !== 'finished' &&
+  record.overallNextStartIndex !== null && record.shardRanges.some((s) => !s.isComplete)
 
 export const filterRecoveryHistory = (
-  records: readonly RecoveryHistoryRecord[],
-  filter: RecoveryHistoryFilter,
-  query: string,
+  records: readonly RecoveryHistoryRecord[], filter: RecoveryHistoryFilter, query: string,
 ): RecoveryHistoryRecord[] => {
-  const q = query.trim().toLowerCase()
-  const qBare = canonicalTargetKey(q).replace(/^0x/, '')
+  const q = query.trim().toLowerCase(), qNorm = canonicalTargetKey(q), qBare = qNorm ? qNorm.slice(2) : ''
   return records.filter((r) => {
     if (filter === 'resumable' && !isRecordResumable(r)) return false
-    if (filter === 'linear' && r.engineMode !== 'linear') return false
-    if (filter === 'bsgs' && r.engineMode !== 'bsgs') return false
-    if (filter === 'kangaroo' && r.engineMode !== 'kangaroo') return false
+    if (filter !== 'all' && filter !== 'resumable' && r.engineMode !== filter) return false
     if (!q) return true
-    const addr = canonicalTargetKey(r.targetAddress)
-    const pub = canonicalTargetKey(r.targetPublicKey)
-    const tx = canonicalTargetKey(r.targetTxHash)
+    const addr = canonicalTargetKey(r.targetAddress), pub = canonicalTargetKey(r.targetPublicKey), tx = canonicalTargetKey(r.targetTxHash)
     return (
-      r.maskedPreview.toLowerCase().includes(q) ||
-      addr.includes(q) || (Boolean(qBare) && addr.includes(qBare)) ||
-      pub.includes(q) || (Boolean(qBare) && pub.includes(qBare)) ||
-      tx.includes(q) || (Boolean(qBare) && tx.includes(qBare)) ||
-      (r.label?.toLowerCase().includes(q) ?? false) ||
-      r.templateSignature.toLowerCase().includes(q) ||
+      r.maskedPreview.toLowerCase().includes(q) || addr.includes(q) || (Boolean(qBare) && addr.includes(qBare)) ||
+      pub.includes(q) || (Boolean(qBare) && pub.includes(qBare)) || tx.includes(q) || (Boolean(qBare) && tx.includes(qBare)) ||
+      (r.label?.toLowerCase().includes(q) ?? false) || r.templateSignature.toLowerCase().includes(q) ||
       (r.overallNextStartIndex?.includes(q) ?? false)
     )
   })
 }
 
-const mergeShardsFurthest = (
-  a: readonly ShardRangeCheckpoint[],
-  b: readonly ShardRangeCheckpoint[],
-): ShardRangeCheckpoint[] => {
+const mergeShardsFurthest = (a: readonly ShardRangeCheckpoint[], b: readonly ShardRangeCheckpoint[]): ShardRangeCheckpoint[] => {
   if (a.length === 0) return [...b]
   if (b.length === 0) return [...a]
   if (a.length !== b.length) return a.length >= b.length ? [...a] : [...b]
   return a.map((shA, idx) => {
     const shB = b[idx]
     if (!shB || shB.startIndex !== shA.startIndex || shB.endIndex !== shA.endIndex) return shA
-    const curA = BigInt(shA.currentOffset)
-    const curB = BigInt(shB.currentOffset)
-    return curB > curA ? shB : shA
+    return BigInt(shB.currentOffset) > BigInt(shA.currentOffset) ? shB : shA
   })
 }
 
-const parseMs = (iso: string): number => {
-  const ms = Date.parse(iso)
-  return Number.isFinite(ms) ? ms : 0
-}
+const parseMs = (iso: string): number => { const ms = Date.parse(iso); return Number.isFinite(ms) ? ms : 0 }
 
 export const mergeRecoveryHistory = (
-  local: readonly RecoveryHistoryRecord[],
-  remote: readonly RecoveryHistoryRecord[],
+  local: readonly RecoveryHistoryRecord[], remote: readonly RecoveryHistoryRecord[],
 ): RecoveryHistoryRecord[] => {
   const byId = new Map<string, RecoveryHistoryRecord>()
   const ingest = (item: RecoveryHistoryRecord): void => {
     const existing = byId.get(item.id)
-    if (!existing) {
-      byId.set(item.id, item)
-      return
-    }
-    const existingMs = parseMs(existing.updatedAt)
-    const itemMs = parseMs(item.updatedAt)
-    const newer = itemMs >= existingMs ? item : existing
-    const older = itemMs >= existingMs ? existing : item
+    if (!existing) { byId.set(item.id, item); return }
+    const itemNewer = parseMs(item.updatedAt) >= parseMs(existing.updatedAt)
+    const newer = itemNewer ? item : existing, older = itemNewer ? existing : item
     const mergedShards = mergeShardsFurthest(existing.shardRanges, item.shardRanges)
-    const summary = mergedShards.length > 0
-      ? computeSummaryFromShards(mergedShards)
-      : { overallNextStartIndex: newer.overallNextStartIndex, evaluatedCount: newer.evaluatedCount }
-    const mergedStatus =
-      existing.status === 'finished' || item.status === 'finished'
-        ? 'finished'
-        : existing.status === 'matched' || item.status === 'matched'
-          ? 'matched'
-          : newer.status
+    const summary = mergedShards.length > 0 ? computeSummaryFromShards(mergedShards) : { overallNextStartIndex: newer.overallNextStartIndex, evaluatedCount: newer.evaluatedCount }
+    const mergedStatus = existing.status === 'finished' || item.status === 'finished' ? 'finished' : existing.status === 'matched' || item.status === 'matched' ? 'matched' : newer.status
     byId.set(item.id, {
-      ...newer,
-      status: mergedStatus,
-      shardRanges: mergedShards,
+      ...newer, status: mergedStatus, shardRanges: mergedShards,
       overallNextStartIndex: mergedStatus === 'finished' ? null : summary.overallNextStartIndex,
-      evaluatedCount: summary.evaluatedCount,
-      testedCount: Math.max(existing.testedCount, item.testedCount),
-      elapsedMs: Math.max(existing.elapsedMs, item.elapsedMs),
-      matchCount: Math.max(existing.matchCount, item.matchCount),
-      label: newer.label ?? older.label,
-      source: existing.source === 'synced' || item.source === 'synced' ? 'synced' : 'local',
+      evaluatedCount: summary.evaluatedCount, testedCount: Math.max(existing.testedCount, item.testedCount),
+      elapsedMs: Math.max(existing.elapsedMs, item.elapsedMs), matchCount: Math.max(existing.matchCount, item.matchCount),
+      label: newer.label ?? older.label, source: existing.source === 'synced' || item.source === 'synced' ? 'synced' : 'local',
     })
   }
   for (const r of local) ingest(r)
   for (const r of remote) ingest(r)
-  return Array.from(byId.values())
-    .sort((a, b) => parseMs(b.updatedAt) - parseMs(a.updatedAt))
-    .slice(0, MAX_RECOVERY_HISTORY)
+  return Array.from(byId.values()).sort((a, b) => parseMs(b.updatedAt) - parseMs(a.updatedAt)).slice(0, MAX_RECOVERY_HISTORY)
 }
 
 export const loadRecoveryHistory = (): RecoveryHistoryRecord[] => {
   const storage = getStorage()
   if (!storage) return []
   try {
-    const raw = storage.getItem(PKR_HISTORY_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
+    const parsed: unknown = JSON.parse(storage.getItem(PKR_HISTORY_KEY) ?? 'null')
     if (!Array.isArray(parsed)) return []
-    const out: RecoveryHistoryRecord[] = []
-    for (const item of parsed) {
-      const clean = sanitizeRecoveryHistoryRecord(item, 'local')
-      if (clean) out.push(clean)
-    }
-    return out.sort((a, b) => parseMs(b.updatedAt) - parseMs(a.updatedAt)).slice(0, MAX_RECOVERY_HISTORY)
-  } catch {
-    return []
-  }
+    return parsed
+      .map((item) => sanitizeRecoveryHistoryRecord(item, 'local'))
+      .filter((r): r is RecoveryHistoryRecord => r !== null)
+      .sort((a, b) => parseMs(b.updatedAt) - parseMs(a.updatedAt))
+      .slice(0, MAX_RECOVERY_HISTORY)
+  } catch { return [] }
 }
 
 export const saveRecoveryHistory = (records: readonly RecoveryHistoryRecord[]): void => {
-  const storage = getStorage()
-  if (!storage) return
-  try {
-    storage.setItem(PKR_HISTORY_KEY, JSON.stringify(records.slice(0, MAX_RECOVERY_HISTORY)))
-  } catch {
-    // Ignore quota errors gracefully
-  }
+  try { getStorage()?.setItem(PKR_HISTORY_KEY, JSON.stringify(records.slice(0, MAX_RECOVERY_HISTORY))) } catch { /* ignore */ }
 }
 
 export const clearLegacyLocalTemplates = (): void => {
   const storage = getStorage()
   if (!storage) return
-  try {
-    storage.removeItem(PKR_TEMPLATES_KEY)
-    storage.removeItem(PKR_SAVE_TEMPLATES_KEY)
-  } catch {
-    // Ignore
-  }
+  try { storage.removeItem(PKR_TEMPLATES_KEY); storage.removeItem(PKR_SAVE_TEMPLATES_KEY) } catch { /* ignore */ }
 }
 
 export const readLegacyLocalTemplates = (): Record<string, LocalTemplateEntry> => {
   const storage = getStorage()
   if (!storage) return {}
   try {
-    const raw = storage.getItem(PKR_TEMPLATES_KEY)
-    if (!raw) return {}
-    const parsed: unknown = JSON.parse(raw)
+    const parsed: unknown = JSON.parse(storage.getItem(PKR_TEMPLATES_KEY) ?? 'null')
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const result: Record<string, LocalTemplateEntry> = {}
     for (const [sig, entry] of Object.entries(parsed)) {
       if (!/^[0-9a-fA-F]{8,64}$/.test(sig) || !entry || typeof entry !== 'object') continue
       const map = new Map<string, unknown>(Object.entries(entry))
-      const rawTemplate = map.get('rawTemplate')
-      const savedAt = map.get('savedAt')
+      const rawTemplate = map.get('rawTemplate'), savedAt = map.get('savedAt')
       if (typeof rawTemplate === 'string' && rawTemplate.length >= 64) {
         result[sig.toLowerCase()] = { rawTemplate, savedAt: typeof savedAt === 'string' ? savedAt : nowVietnamIsoString() }
       }
     }
     return result
-  } catch {
-    return {}
-  }
+  } catch { return {} }
 }
