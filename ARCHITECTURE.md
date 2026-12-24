@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` (app version `0.1.17` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-23T11-09-41Z` (app version `0.1.26` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -11,18 +11,18 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 
 | Path | Files | Responsibility |
 | --- | ---: | --- |
-| `app/` | 48 | Next.js App Router pages, root layout, global CSS, `not-found.tsx`, and 34 `route.ts` API endpoints |
+| `app/` | 49 | Next.js App Router pages, root layout, global CSS, `not-found.tsx`, and 34 `route.ts` API endpoints |
 | `components/layout/` | 6 | Sticky responsive `Header`, `MobileBottomNav`, `CommandPalette`, gas/tasks chips, `HeaderVersionPopover` |
 | `components/markets/` | 14 | Markets hub tabs (overview, candlestick chart, backtest, analysis, confluence, macro, orderbook, watchlist, alerts, AI box) |
 | `components/ui/` | 6 | Low-level primitives (`button`, `eip8117-address`, `number-stepper-input`, `portal-address-menu`, `sortable-table`, `url-state-bar`) |
-| `components/vault/` | 234 | Feature UI and feature hooks for wallets, activity, balances, safe wallet, wordlist, vanity, recovery, DLP lab, sheets, settings, login |
+| `components/vault/` | 236 | Feature UI and feature hooks for wallets, activity, balances, safe wallet, wordlist, vanity, recovery, DLP lab, sheets, settings, login |
 | `hooks/` | 9 | Shared React hooks (`use-mobile`, `use-mobile-layer`, `use-idle-lock`, `use-update-detection`, `use-vanity-draft`, `use-pickable-wallets`, `use-address-trait-context`, `use-base58-working-state`, `use-run-results-sheet-loader`) |
 | `store/` | 3 | Zustand stores (`wallets.ts`, `background-tasks.ts`, `wordlist-save.ts`) |
 | `types/` | 4 | Shared TypeScript interfaces (`wallet.ts`, `wallet-lists.ts`, `wallet-store.ts`, `vault.ts`) |
-| `lib/` | 314 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
+| `lib/` | 321 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
 | `docs/` | 1 | Self-hosting guide (`docs/SETUP.md`) |
-| `scripts/` | 107 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
-| `report/` | 54+ | Append-only timestamped run reports |
+| `scripts/` | 113 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
+| `report/` | 58+ | Append-only timestamped run reports |
 | `public/` | 10 | Static image assets under `public/assets/aistudio/` |
 | Root files | 16 | `GLOBAL-RULES.md`, `RULES.md`, `README.md`, `package.json`, `bun.lock`, `next.config.ts`, `middleware.ts`, `tsconfig.json`, `eslint.config.mjs`, `.eslintrc.json`, `postcss.config.mjs`, `netlify.toml`, `metadata.json`, `.env.example`, `.gitignore`, `next-env.d.ts` |
 
@@ -34,10 +34,10 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/address-traits/` | 9 | Address trait detection, cohort stats, drift detection, ranking, speed store |
 | `lib/auth/` | 5 | Cookie SameSite/Secure/CSRF policy, password hashing, redirect sanitization, session store, `authenticateSecretRoute` + rate limiter |
 | `lib/chains/` | 10 | Multi-chain registry (EVM, BTC/UTXO, Solana, Sui, Aptos, TON, Tron, Cosmos, XRP, Ed25519) and compatibility |
-| `lib/db/` | 8 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
+| `lib/db/` | 9 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `recovery-templates-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
 | `lib/dlp-lab/` | 2 | Finite-field toy-curve arithmetic and live DLP algorithm race (Linear, BSGS, Kangaroo, Pollard's Rho, Pohlig-Hellman) |
 | `lib/guards/` | 8 | Blocklist, entropy tier-1 checks, key/seed/vanity/custom-pool validation guards |
-| `lib/partial-key-recovery/` | 28 | Key template parser, combinadics enumerator, sharding, cursor, batched-affine linear worker, deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, TX pubkey resolver, history/checkpoints/sync |
+| `lib/partial-key-recovery/` | 34 | Key template parser, combinadics enumerator, sharding, cursor, batched-affine linear worker, deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, multi-job coordinator, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync, server template sync (`recovery-templates`), blank-char sample formatter |
 | `lib/sheets/` | 21 | Google Sheets Apps Script client, write queue, dedup, payload mappers, activity reconcile, balance flow, migration, self-test |
 | `lib/storage-backend/` | 5 | Storage routing abstraction (`mongo-backend`, `sheet-backend`, `routing`, `types`) |
 | `lib/tasks/` | 6 | Background task manager types, helpers, local persistence, visibility, task runners |
@@ -72,7 +72,7 @@ Root `lib/` modules cover crypto/derivation (`bip39.ts`, `derive.ts`, `derive-ve
 
 Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically), `/approvals`, and `/send` redirect to `/wallets`. Global request protection runs through `middleware.ts` (allows `/api/auth*` and `/login`, verifies `ledgerly_session`, strips secret query params, redeems `?token=`).
 
-### API Routes (33 `route.ts` endpoints)
+### API Routes (34 `route.ts` endpoints)
 
 | Endpoint | File | Purpose |
 | --- | --- | --- |
@@ -92,6 +92,7 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 | `/api/secrets/bulk` | `app/api/secrets/bulk/route.ts` | Bulk secret upload (up to 500 items) with re-derivation check |
 | `/api/secrets/batch` | `app/api/secrets/batch/route.ts` | Paginated batch secret read (max 200 ids) for in-memory Wallets table |
 | `/api/secrets/[id]` | `app/api/secrets/[id]/route.ts` | Single secret reveal (GET), verified PATCH, DELETE |
+| `/api/secrets/recovery-templates/[runId]` | `app/api/secrets/recovery-templates/[runId]/route.ts` | Single Partial Key Recovery template save/read/delete by `runId` |
 | `/api/secrets/status` | `app/api/secrets/status/route.ts` | Secret presence check (`{ walletId, present }` only) |
 | `/api/settings` | `app/api/settings/route.ts` | Global app settings GET/PUT (`app_settings`) |
 | `/api/sheet-store` | `app/api/sheet-store/route.ts` | Server proxy to Google Sheets Apps Script web app |
@@ -172,9 +173,9 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 
 # Part 2 — Data Models, Endpoints, Services & Storage
 
-Appended from read-only data/services scan at `2026-12-22T07-16-22Z` (app version `0.1.17`, no code modified).
+Appended from read-only data/services scan at `2026-12-22T07-16-22Z` and updated at `2026-12-23T11-09-41Z` (`v0.1.26`).
 
-## 7. Data Models & MongoDB Collections (21 Collections)
+## 7. Data Models & MongoDB Collections (22 Collections)
 
 All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordlist_progress`, which calls `getMongoDb()` directly inside `app/api/wordlist/progress/route.ts`.
 
@@ -201,15 +202,18 @@ All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordl
 | 19 | `wallet_alert_rules` | `lib/db/alerts-db.ts` | `id`, `userId`, `walletId`, `address`, `addressLower`, `chain`, `label`, `enabled`, `mode`, `thresholdAmount`, `lastBalanceFormatted`, `lastCheckedAt`, `updatedAt` | Unique `(userId, addressLower, chain)`; `enabled` | Parent of `wallet_alert_history.ruleId`; soft-linked to `wallet_addresses` |
 | 20 | `wallet_alert_history` | `lib/db/alerts-db.ts` | `id`, `userId`, `dedupeKey`, `ruleId`, `address`, `chain`, `symbol`, `previousBalance`, `newBalance`, `deltaFormatted`, `explorerUrl`, `triggeredAt` | Unique `dedupeKey`; `(userId, triggeredAt desc)` | `ruleId -> wallet_alert_rules.id` |
 | 21 | `wordlist_progress` | `app/api/wordlist/progress/route.ts` | `userId`, `shardId`, `dateKey`, `daySlot`, `workerId`, `workerCount`, `mode`, `wordCount`, `rangeStart`, `rangeEnd`, `rangeTotal`, `visitIndex`, `cursor`, `total`, `attempts`, `phase`, `updatedAt` | **None created in code** | MongoDB fallback mirror of Sheet `saveProgress`/`loadProgress` checkpoints |
+| 22 | `recovery_templates` | `lib/db/recovery-templates-db.ts` | `runId`, `userId`, `templateSignature`, `rawTemplate`, `granularity`, `createdAt`, `updatedAt` | Unique `(userId, runId)` | Scoped by `userId`; deleted with matching `recovery_history` run (`RULES.md §5` owner decision `2026-12-23`) |
 
-*Note on relations*: MongoDB stores no enforced foreign-key constraints; links above are logical string references. Bulk deletes (`POST /api/addresses/bulk-delete`) delete from `wallet_addresses` and `wallet_secrets` and write tombstones to `deleted_wallet_ids`, but do not cascade-delete `wallet_list_members` or `wallet_alert_rules`.
+*Note on relations*: MongoDB stores no enforced foreign-key constraints; links above are logical string references. Bulk deletes (`POST /api/addresses/bulk-delete`) delete from `wallet_addresses` and `wallet_secrets` and write tombstones to `deleted_wallet_ids`, but do not cascade-delete `wallet_list_members` or `wallet_alert_rules`. `DELETE /api/recover/history` cascades deletes to `recovery_templates`.
 
-## 8. API Endpoints & Returned Fields (33 Route Files)
+## 8. API Endpoints & Returned Fields (34 Route Files)
 
 ### Secret-Field List Response Audit (Flagged)
 - **FLAGGED — `POST /api/secrets/batch`** (`app/api/secrets/batch/route.ts:46-54`): Returns a **list** (`{ ok, items: [{ walletId, type, secret, address?, createdAt }] }`) containing plaintext `secret` values (up to 200 ids per request). Intentional for Wallets table in-memory display per `RULES.md §5`. Protected by fail-closed `authenticateSecretRoute()` (`503` if `SITE_PASSCODE` unset, `401` if missing/invalid session/token) and `middleware.ts` (`v0.1.18`).
 - **FLAGGED (proxy passthrough) — `POST /api/sheet-store`** (`app/api/sheet-store/route.ts`, `lib/sheets/runs-proxy.ts:59-72`): `sanitizeSheetProxyResponse()` strips `secret`/`privateKey`/`seed`/`seedPhrase`/`wif`/`mnemonic` for `listByRun`, `listRuns`, `list`, and `loadProgress`, but intentionally passes upstream responses through unmodified for `revealSecret` and **`revealSecretsBatch`** (batch list of secrets from Google Sheets). Protected by fail-closed `authenticateSecretRoute()`.
-- **Single-record secret read (not a list) — `GET /api/secrets/[id]`**: Returns `{ walletId, type, secret, createdAt }` for one `walletId`/address. Protected by fail-closed `authenticateSecretRoute()`.
+- **Single-record secret reads (not lists)**:
+  - `GET /api/secrets/[id]`: Returns `{ walletId, type, secret, createdAt }` for one `walletId`/address. Protected by fail-closed `authenticateSecretRoute()`.
+  - `GET /api/secrets/recovery-templates/[runId]`: Returns `{ runId, templateSignature, rawTemplate, granularity, updatedAt }` for one `runId`. Protected by `authenticateSecretRoute()` + `checkSecretRateLimit()` (`60/m`).
 - **All other list endpoints verified free of secret fields**: `GET /api/secrets/status` returns only `{ walletId, present }`; `GET /api/addresses` uses `toPublicDto`; `GET /api/vanity/matches` projects `{ _id: 0, privateKey: 0 }`; `GET /api/vanity/presets`, `GET /api/vanity/runs`, `GET /api/recover/history`, `GET /api/wordlist/progress`, `GET /api/lists`, `GET /api/address-book`, `GET /api/alerts`, and `GET /api/portfolio/snapshots` return public metadata only.
 
 ### Complete Endpoint Reference
@@ -232,16 +236,17 @@ All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordl
 | `/api/secrets/bulk` | `POST` | `authenticateSecretRoute` *(fail-closed)* + rate limit (120/m) | `{ ok, succeededCount, failedCount, failures: [{ address?, error }] }` | `{ error }` |
 | `/api/secrets/batch` | `POST` | `authenticateSecretRoute` *(fail-closed)* + rate limit (120/m) | **`{ ok: true, items: [{ walletId, type, secret, address?, createdAt }] }`** *(FLAGGED)* | `{ error }` |
 | `/api/secrets/[id]` | `GET`, `PATCH`, `DELETE` | `authenticateSecretRoute` *(fail-closed)* + rate limit (60/30/none) | `GET`: **`{ walletId, type, secret, createdAt }`** *(single reveal)* · `PATCH`/`DELETE`: `{ ok: true }` | `{ error }` |
+| `/api/secrets/recovery-templates/[runId]` | `GET`, `PUT`, `POST`, `DELETE` | `authenticateSecretRoute` *(fail-closed)* + rate limit (60/m) + CSRF on write | `GET`: **`{ runId, templateSignature, rawTemplate, granularity, updatedAt }`** · `PUT`/`POST`: `{ ok: true, runId, templateSignature, granularity }` · `DELETE`: `{ ok: true }` | `{ error }` |
 | `/api/secrets/status` | `GET` | `authenticateSecretRoute` *(fail-closed)* | `{ items: [{ walletId, present: true }] }` | `{ items: [] }` |
 | `/api/settings` | `GET`, `PUT` | `authenticateSecretRoute` *(fail-closed)* | `{ settings }` (`AppSettingsDocument`) | `{ error }` / defaults |
 | `/api/sheet-store` | `POST` | `authenticateSecretRoute` *(fail-closed)* | Proxied Apps Script JSON (`{ ok, ... }`); **strips secret keys on `list*`/`loadProgress`, passes through `revealSecret`/`revealSecretsBatch`** *(FLAGGED)* | `{ ok: false, error, busy? }` |
-| `/api/explorer` | `GET` | `middleware.ts` fail-closed *(no handler check)* | Coverage: `{ ok, action, chainKey, chainId, coveredByKey, coverageMode, coverageNote, supportedChains[] }` · Query: `{ ok, action, chainKey, chainId, source, coveredByKey, coverageMode, coverageNote, result[] }` | `{ ok: false, errorCode, message }` |
+| `/api/explorer` | `GET` | `authenticateSecretRoute` *(fail-closed)* | Coverage: `{ ok, action, chainKey, chainId, coveredByKey, coverageMode, coverageNote, supportedChains[] }` · Query: `{ ok, action, chainKey, chainId, source, coveredByKey, coverageMode, coverageNote, result[] }` | `{ ok: false, errorCode, message }` |
 | `/api/alerts` | `GET`, `POST`, `DELETE` | `authenticateSecretRoute` *(fail-closed)* | `GET`: `{ rules[], history[] }` · `POST`: `{ ok: true, rule? \| checkedCount?, triggeredCount?, alerts? }` · `DELETE`: `{ ok: true }` | `{ error }` / empty arrays |
 | `/api/cron/alerts` | `GET`, `POST` | `authenticateSecretRoute` *(fail-closed)* | Digest (`?digest=1`): `{ ok: true, digest: { source, messageText } }` · Check: `{ ok: true, checkedCount, triggeredCount, alerts[] }` | `{ ok: false, error }` |
-| `/api/ai` | `POST` | `middleware.ts` fail-closed + `redactAiPayload` | `{ ok: true, result: { explanationVi, summary }, addressMap }` | `{ ok: false, error }` |
-| `/api/market` | `GET` | `middleware.ts` fail-closed | Shared market snapshot payload (`ok, source, stale, updatedAt, usedWeight1m, endpointWeights, coins[]`) | Same shape with `ok: false, stale: true, coins: [], error` |
-| `/api/market/klines` | `GET` | `middleware.ts` fail-closed | `{ ok: true, symbol, interval, range, candles[] }` | `{ ok: false, candles: [] }` |
-| `/api/market/macro` | `GET` | `middleware.ts` fail-closed | `{ updatedAt, disclaimer, apiTermsNote, series[] }` | Same shape (HTTP 200 fallback) |
+| `/api/ai` | `POST` | `authenticateSecretRoute` *(fail-closed)* + `redactAiPayload` | `{ ok: true, result: { explanationVi, summary }, addressMap }` | `{ ok: false, error }` |
+| `/api/market` | `GET` | `authenticateSecretRoute` *(fail-closed)* | Shared market snapshot payload (`ok, source, stale, updatedAt, usedWeight1m, endpointWeights, coins[]`) | Same shape with `ok: false, stale: true, coins: [], error` |
+| `/api/market/klines` | `GET` | `authenticateSecretRoute` *(fail-closed)* | `{ ok: true, symbol, interval, range, candles[] }` | `{ ok: false, candles: [] }` |
+| `/api/market/macro` | `GET` | `authenticateSecretRoute` *(fail-closed)* | `{ updatedAt, disclaimer, apiTermsNote, series[] }` | Same shape (HTTP 200 fallback) |
 | `/api/vanity/presets` | `GET`, `POST`, `PATCH`, `DELETE` | `authenticateSecretRoute` + `buildVanityPresetUserScope` | `GET`: `{ presets[] }` · `POST`: `{ ok: true, savedCount }` · `PATCH`/`DELETE`: `{ ok: true }` | `{ error }` / `{ presets: [] }` |
 | `/api/vanity/runs` | `GET`, `POST`, `DELETE` | `authenticateSecretRoute` + `resolveVanityUserId` | `GET`: `{ runs[] }` · `POST`/`DELETE`: `{ ok: true }` | `{ error }` / `{ runs: [] }` |
 | `/api/vanity/matches` | `GET`, `POST`, `DELETE` | `authenticateSecretRoute` + `resolveVanityUserId` | `GET`: `{ matches[] }` *(no `privateKey`)* · `POST`: `{ ok: true, savedCount, skippedCount }` · `DELETE`: `{ ok: true }` | `{ error }` / `{ matches: [] }` |
@@ -289,7 +294,7 @@ All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordl
 ## 10. Storage Layers
 
 ### MongoDB
-Primary server persistence for the 21 collections documented in Section 7. `app/api/addresses/*` protects `wallet_addresses` via `writeWalletAddressRecord()` and tombstones via `deleted_wallet_ids`.
+Primary server persistence for the 22 collections documented in Section 7. `app/api/addresses/*` protects `wallet_addresses` via `writeWalletAddressRecord()` and tombstones via `deleted_wallet_ids`. `recovery_templates` stores encrypted-session-gated Partial Key Recovery templates synced by `runId` per owner decision in `RULES.md §5`.
 
 ### Google Sheets (`POST /api/sheet-store` / `lib/sheets/client.ts`)
 Optional Apps Script backend (chunk size `200`, timeout `30s`, max busy retries `2`). All 16 supported `SheetStoreAction` values:
@@ -302,7 +307,7 @@ Client routing (`lib/storage-backend/*`) switches between MongoDB, Sheet, or Bot
 - **Markets**: `ledgerly_market_alerts_v1`, `ledgerly_market_alert_history_v1`, `ledgerly_market_watchlist_v1`.
 - **Vanity**: `ledgerly.vanity_auto_save`, `ledgerly.vanity_odds_display.v1`, `ledgerly.vanity.draft.v2`, `ledgerly.vanity.presets.v1`, `ledgerly.vanity.history.v1`, `ledgerly.vanity.inprogress.v1`, `ledgerly.vanity.deleted_runs.v1`, `ledgerly.vanity.measured_speed.v1`, `ledgerly.vanity.mongoImported.v1`, `ledgerly.vanity.working_patterns.v1`, `ledgerly.vanity.base58_state.v1`, `ledgerly.vanity.planDefaultKinds.v1`, `ledgerly.vanity.planDefaultSettings.v1`, `ledgerly.vanity.autostart.claims.local.v1`, `ledgerly.vanity.autostart.consumed.session.v1`.
 - **Wordlist**: `ledgerly.wordlist_auto_save`, `ledgerly.wordlist.config.v1`, `ledgerly.wordlist.ordering_mode.v1`, `ledgerly.wordlist.runs.v1`, `ledgerly.wordlist.shard.progress.v2`, `ledgerly.wordlist.log_effects.v1`, `ledgerly.wordlist.log_show_history.v1`, `ledgerly.wordlist.show_seeds.v1`.
-- **Partial Key Recovery (`lib/partial-key-recovery/history-storage.ts`)**: `ledgerly:partial-key-recovery:history:v1`, `ledgerly:partial-key-recovery:save-templates:v1`, `ledgerly:partial-key-recovery:templates:v1` *(opt-in, default OFF, never synced to server)*.
+- **Partial Key Recovery (`lib/partial-key-recovery/history-storage.ts`)**: `ledgerly:partial-key-recovery:history:v1`; legacy `ledgerly:partial-key-recovery:save-templates:v1` and `ledgerly:partial-key-recovery:templates:v1` are read once for server upload migration and removed.
 - **Legacy Non-`ledgerly` Keys**: `vault_explorer_settings`, `vault_exposure_ledger_v1`, `web3_vault_balance_dust_usd_v1`, `web3_vault_balance_fresh_hours_v1`.
 - **IndexedDB Databases**: `ledgerly-background-tasks` (`lib/tasks/task-manager-storage.ts`), `ledgerly_vanity_drafts` (`lib/vanity-draft-store.ts`).
 - **Volatile RAM Caches / In-Memory State**: In-memory Wallets table secret map (cleared on lock/reload), explorer 60s cache (`lib/explorer-proxy.ts`), market snapshot cache (`lib/market-proxy.ts`), batch balance check job map (`lib/addresses/check-batch-job.ts`), Sheet in-flight read deduplicator (`lib/sheets/in-flight-dedup.ts`), OTT fallback memory map (`lib/auth/session.ts`).
@@ -319,13 +324,12 @@ Client routing (`lib/storage-backend/*`) switches between MongoDB, Sheet, or Bot
 
 ## 12. Known Gaps (Data & Services)
 
-1. **Remaining route-level auth defense-in-depth**: Core auth (`authenticateSecretRoute`, `requirePlanRouteSession`, `resolveVanityPresetUserScope`, `/api/auth`, `/api/auth/session`, `/api/lists`, `/api/addresses/bulk-delete`, `/api/settings`, `/api/vanity/*`, `/api/wordlist/progress`, `/api/recover/history`) and `middleware.ts` now fail closed (`503` if `SITE_PASSCODE` unset, `401` if unauthenticated). `explorer`, `ai`, and `market*` still rely on `middleware.ts` rather than in-handler checks.
+1. **Fail-closed route auth (`authenticateSecretRoute`)**: All 29 non-public routes (including `/api/explorer`, `/api/ai`, `/api/market*`, and `/api/secrets/recovery-templates/[runId]`) now enforce `authenticateSecretRoute()` / `requirePlanRouteSession()` inside the handler in addition to `middleware.ts`. Only `/api/health`, `/api/version`, `/api/auth`, `/api/auth/session`, and `/api/auth/logout` are intentionally public/auth-bootstrap.
 2. **Fail-open rate limiter**: `checkSecretRateLimit()` (`lib/auth/secret-auth.ts:41-43`) returns `true` on any MongoDB error.
-3. **Plaintext secret storage & batch list return**: `wallet_secrets.secret` and Google Sheets store plaintext secrets (documented owner decision in `RULES.md §5`), and `POST /api/secrets/batch` + `POST /api/sheet-store` (`revealSecretsBatch`) return arrays of plaintext secrets.
+3. **Plaintext secret/template storage & batch list return**: `wallet_secrets.secret`, `recovery_templates.rawTemplate`, and Google Sheets store plaintext secrets/templates (documented owner decisions in `RULES.md §5`), and `POST /api/secrets/batch` + `POST /api/sheet-store` (`revealSecretsBatch`) return arrays of plaintext secrets.
 4. **6 collections missing explicit indexes**: `app_settings`, `vanity_presets`, `vanity_runs`, `vanity_matches`, `wallet_secret_audit`, `wordlist_progress`.
 5. **Inconsistent `userId` scoping**: `app/api/vanity/runs/route.ts`, `app/api/vanity/matches/route.ts`, and `app/api/wordlist/progress/route.ts` still use per-session `resolveVanityUserId` (fallback `'global'`) instead of stable `resolveVanityPresetUserScope`.
-6. **Non-cascading bulk deletes**: `POST /api/addresses/bulk-delete` deletes `wallet_addresses` and `wallet_secrets` and writes `deleted_wallet_ids` tombstones, but does not delete orphaned `wallet_list_members` or `wallet_alert_rules`.
+6. **Non-cascading bulk deletes**: `POST /api/addresses/bulk-delete` deletes `wallet_addresses` and `wallet_secrets` and writes `deleted_wallet_ids` tombstones, but does not delete orphaned `wallet_list_members` or `wallet_alert_rules`. (`DELETE /api/recover/history` now cascades to `recovery_templates`.)
 7. **Legacy `privateKey` field in vanity match types/helper**: `VanityMatchDocument.privateKey` (`lib/db/mongo.ts`) and `sanitizeVanityMatch` (`lib/vanity-db.ts`) remain even though `app/api/vanity/matches/route.ts` no longer stores or returns keys.
 8. **Volatile server-side job/cache state**: `check-batch-job.ts` stores active balance-check jobs in process RAM (lost on serverless cold start/restart); `one_time_tokens` also keeps an in-memory fallback map when MongoDB is unavailable.
 9. **Mixed/legacy browser storage**: Four non-`ledgerly` `localStorage` keys (`vault_explorer_settings`, `vault_exposure_ledger_v1`, `web3_vault_balance_dust_usd_v1`, `web3_vault_balance_fresh_hours_v1`) coexist with `ledgerly.*` and `ledgerly_*` naming conventions.
-10. **Docs typo in Part 1**: Row `app/` in Section 2 table above states `34 route.ts` while Section 3 accurately lists all `33` `route.ts` files.

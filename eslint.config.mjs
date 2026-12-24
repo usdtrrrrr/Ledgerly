@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 export default defineConfig([
   {
-    ignores: [".next/**", ".next-*/**", "node_modules/**", ".aistudio/**", "public/**"],
+    ignores: [".next/**", ".next-*/**", "node_modules/**", ".aistudio/**", "public/**", "report/**", "docs/**"],
   },
   {
     extends: [...next],
