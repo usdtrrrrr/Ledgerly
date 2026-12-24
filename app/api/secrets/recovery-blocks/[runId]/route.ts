@@ -1,7 +1,7 @@
 // app/api/secrets/recovery-blocks/[runId]/route.ts — Authenticated, rate-limited atomic 2^22-key block claim/done/release route
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyCsrfOrigin } from '@/lib/auth/cookie-policy'
-import { authenticateSecretRoute, checkSecretRateLimit } from '@/lib/auth/secret-auth'
+import { authenticateSecretRoute, checkSecretRateLimit, createRateLimitRejectionResponse } from '@/lib/auth/secret-auth'
 import {
   claimNextFreeBlock, deleteRecoveryBlocksByRunId, getRecoveryBlockCounts,
   markRecoveryBlockDone, RECOVERY_BLOCK_SIZE, releaseRecoveryBlock,
@@ -27,9 +27,8 @@ export async function GET(req: NextRequest, context: RecoveryBlockRouteContext):
   try {
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 120))) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429, headers: NO_STORE_HEADERS })
-    }
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 120)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit, { headers: NO_STORE_HEADERS })
     const runId = await parseRunId(context)
     if (!runId) return NextResponse.json({ error: 'Invalid runId' }, { status: 400, headers: NO_STORE_HEADERS })
     const counts = await getRecoveryBlockCounts(auth.ctx.userId, runId)
@@ -45,9 +44,8 @@ export async function POST(req: NextRequest, context: RecoveryBlockRouteContext)
     if (!csrf.ok) return NextResponse.json({ error: csrf.error }, { status: 403, headers: NO_STORE_HEADERS })
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 180))) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429, headers: NO_STORE_HEADERS })
-    }
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 180)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit, { headers: NO_STORE_HEADERS })
     const runId = await parseRunId(context)
     if (!runId) return NextResponse.json({ error: 'Invalid runId' }, { status: 400, headers: NO_STORE_HEADERS })
     const body: unknown = await req.json().catch(() => null)

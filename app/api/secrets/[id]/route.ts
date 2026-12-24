@@ -1,6 +1,6 @@
 // app/api/secrets/[id]/route.ts — Single secret reveal (GET), verified update (PATCH), and delete (DELETE)
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateSecretRoute, checkSecretRateLimit } from '@/lib/auth/secret-auth'
+import { authenticateSecretRoute, checkSecretRateLimit, createRateLimitRejectionResponse } from '@/lib/auth/secret-auth'
 import type { BitcoinAddressType } from '@/lib/btc'
 import { getWalletSecretsCollection, recordSecretAudit } from '@/lib/db/secrets-db'
 import { verifySecretMatchesAddress } from '@/lib/derive-verify'
@@ -24,7 +24,8 @@ export async function GET(req: NextRequest, context: SecretRouteContext): Promis
   try {
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 60))) return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 60)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit)
     const cleanId = (await context.params).id.trim()
     if (!cleanId) return NextResponse.json({ error: 'Missing walletId' }, { status: 400 })
     const col = await getWalletSecretsCollection()
@@ -41,7 +42,8 @@ export async function PATCH(req: NextRequest, context: SecretRouteContext): Prom
   try {
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 30))) return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 30)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit)
     const cleanId = (await context.params).id.trim()
     const rawBody: unknown = await req.json().catch(() => null)
     if (!cleanId || !isRecord(rawBody) || typeof rawBody.secret !== 'string' || !rawBody.secret.trim()) {

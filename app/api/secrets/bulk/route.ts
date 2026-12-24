@@ -1,6 +1,6 @@
 // app/api/secrets/bulk/route.ts — Bulk secret upload (up to 500 items) with address re-derivation check
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateSecretRoute, checkSecretRateLimit } from '@/lib/auth/secret-auth'
+import { authenticateSecretRoute, checkSecretRateLimit, createRateLimitRejectionResponse } from '@/lib/auth/secret-auth'
 import type { BitcoinAddressType } from '@/lib/btc'
 import { getWalletSecretsCollection } from '@/lib/db/secrets-db'
 import { verifySecretMatchesAddress } from '@/lib/derive-verify'
@@ -19,9 +19,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 120))) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
-    }
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 120)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit)
 
     const rawBody: unknown = await req.json().catch(() => null)
     if (!isRecord(rawBody) || !Array.isArray(rawBody.items)) {

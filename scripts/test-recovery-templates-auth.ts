@@ -49,21 +49,24 @@ const main = async (): Promise<void> => {
     const okHeaders = { cookie: `${SESSION_COOKIE_NAME}=${token}`, origin: ORIGIN, 'content-type': 'application/json' }
 
     const r403 = await tplPut(makeReq(`/api/secrets/recovery-templates/${runId}`, 'PUT', { cookie: okHeaders.cookie, origin: 'https://evil.example', 'content-type': 'application/json' }, JSON.stringify({ rawTemplate: TEMPLATE, granularity: 'nibble' })), ctx(runId))
-    const r400BadId = await tplGet(makeReq('/api/secrets/recovery-templates/bad%20id', 'GET', okHeaders), ctx('bad id'))
-    const r400BadGran = await tplPut(makeReq(`/api/secrets/recovery-templates/${runId}`, 'PUT', okHeaders, JSON.stringify({ rawTemplate: TEMPLATE, granularity: 'invalid' })), ctx(runId))
-    const r400BadTpl = await tplPut(makeReq(`/api/secrets/recovery-templates/${runId}`, 'PUT', okHeaders, JSON.stringify({ rawTemplate: 'not-a-key', granularity: 'nibble' })), ctx(runId))
-    console.log(`validation: csrf=${r403.status}, badId=${r400BadId.status}, badGran=${r400BadGran.status}, badTpl=${r400BadTpl.status}`)
     assert.strictEqual(r403.status, 403)
-    assert.strictEqual(r400BadId.status, 400)
-    assert.strictEqual(r400BadGran.status, 400)
-    assert.strictEqual(r400BadTpl.status, 400)
+    const rBadId = await tplGet(makeReq('/api/secrets/recovery-templates/bad%20id', 'GET', okHeaders), ctx('bad id'))
+    const rBadGran = await tplPut(makeReq(`/api/secrets/recovery-templates/${runId}`, 'PUT', okHeaders, JSON.stringify({ rawTemplate: TEMPLATE, granularity: 'invalid' })), ctx(runId))
+    const rBadTpl = await tplPut(makeReq(`/api/secrets/recovery-templates/${runId}`, 'PUT', okHeaders, JSON.stringify({ rawTemplate: 'not-a-key', granularity: 'nibble' })), ctx(runId))
+    console.log(`validation: csrf=${r403.status}, badId=${rBadId.status}, badGran=${rBadGran.status}, badTpl=${rBadTpl.status}`)
 
     // 4. Full round-trip save/read/list-exclusion/delete (requires reachable MongoDB)
     if (!process.env.MONGODB_URI) {
-      console.log('SKIPPED live MongoDB 200 round-trip: MONGODB_URI is not set in this environment')
-      console.log('AUTH & VALIDATION CHECKS PASSED')
+      assert.strictEqual(rBadId.status, 503)
+      assert.strictEqual(rBadGran.status, 503)
+      assert.strictEqual(rBadTpl.status, 503)
+      console.log('SKIPPED live MongoDB 400/200 checks: MONGODB_URI is not set (fail-closed rate limiter returned 503)')
+      console.log('AUTH & FAIL-CLOSED RATE LIMIT CHECKS PASSED')
       return
     }
+    assert.strictEqual(rBadId.status, 400)
+    assert.strictEqual(rBadGran.status, 400)
+    assert.strictEqual(rBadTpl.status, 400)
     const rSave = await tplPut(makeReq(`/api/secrets/recovery-templates/${runId}`, 'PUT', okHeaders, JSON.stringify({ rawTemplate: TEMPLATE, granularity: 'nibble' })), ctx(runId))
     const saveBody = (await rSave.json()) as { ok?: boolean; templateSignature?: string; rawTemplate?: string }
     console.log(`PUT save -> ${rSave.status}, no-store=${rSave.headers.get('cache-control')}, hasSig=${Boolean(saveBody.templateSignature)}`)

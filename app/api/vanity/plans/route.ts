@@ -1,7 +1,7 @@
 // app/api/vanity/plans/route.ts — Authenticated POST endpoint to save 30+ pattern Vanity plans to MongoDB (30-day TTL, zero secrets)
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyCsrfOrigin } from '@/lib/auth/cookie-policy'
-import { checkSecretRateLimit, getClientIp } from '@/lib/auth/secret-auth'
+import { checkSecretRateLimit, createRateLimitRejectionResponse, getClientIp } from '@/lib/auth/secret-auth'
 import { createVanitySharedPlan, requirePlanRouteSession } from '@/lib/db/vanity-plans-db'
 import { sanitizeVanitySharedPlanPayload } from '@/lib/vanity-shared-plan'
 
@@ -15,9 +15,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const auth = await requirePlanRouteSession(req)
     if (!auth.ok) return auth.response
 
-    const allowed = await checkSecretRateLimit(getClientIp(req), 60)
-    if (!allowed) {
-      return NextResponse.json({ ok: false, error: 'Rate limit exceeded' }, { status: 429 })
+    const rateLimit = await checkSecretRateLimit(getClientIp(req), 60)
+    if (rateLimit !== 'allowed') {
+      return createRateLimitRejectionResponse(rateLimit, { includeOkFalse: true })
     }
 
     const rawBody: unknown = await req.json().catch(() => null)

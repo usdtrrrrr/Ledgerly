@@ -25,7 +25,29 @@ export const getClientIp = (req: NextRequest): string => {
   return req.headers.get('x-real-ip') || '127.0.0.1'
 }
 
-export const checkSecretRateLimit = async (ip: string, maxPerMinute: number = 30): Promise<boolean> => {
+export type SecretRateLimitStatus = 'allowed' | 'limited' | 'unavailable'
+
+export interface RateLimitRejectionOptions {
+  includeOkFalse?: boolean
+  headers?: HeadersInit
+}
+
+export const createRateLimitRejectionResponse = (
+  status: Exclude<SecretRateLimitStatus, 'allowed'>,
+  options?: RateLimitRejectionOptions
+): NextResponse => {
+  const error = status === 'limited' ? 'Rate limit exceeded' : 'Rate limiter unavailable'
+  const body = options?.includeOkFalse ? { ok: false, error } : { error }
+  return NextResponse.json(body, {
+    status: status === 'limited' ? 429 : 503,
+    ...(options?.headers ? { headers: options.headers } : {}),
+  })
+}
+
+export const checkSecretRateLimit = async (
+  ip: string,
+  maxPerMinute: number = 30
+): Promise<SecretRateLimitStatus> => {
   try {
     const col = await getRateLimitsCollection()
     const now = new Date()
@@ -42,10 +64,10 @@ export const checkSecretRateLimit = async (ip: string, maxPerMinute: number = 30
       { upsert: true, returnDocument: 'after' }
     )
 
-    if (res && res.count > maxPerMinute) return false
-    return true
+    if (!res || typeof res.count !== 'number') return 'unavailable'
+    return res.count > maxPerMinute ? 'limited' : 'allowed'
   } catch {
-    return true
+    return 'unavailable'
   }
 }
 

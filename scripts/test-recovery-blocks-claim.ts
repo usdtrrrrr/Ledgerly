@@ -110,14 +110,15 @@ const main = async (): Promise<void> => {
     const okHeaders = { cookie: `${SESSION_COOKIE_NAME}=${token}`, origin: ORIGIN, 'content-type': 'application/json' }
 
     const r403 = await blkPost(makeReq(`/api/secrets/recovery-blocks/${runId}`, 'POST', { cookie: okHeaders.cookie, origin: 'https://evil.example', 'content-type': 'application/json' }, '{}'), ctx(runId))
-    const r400BadId = await blkGet(makeReq('/api/secrets/recovery-blocks/bad%20id', 'GET', okHeaders), ctx('bad id'))
-    const r400BadAct = await blkPost(makeReq(`/api/secrets/recovery-blocks/${runId}`, 'POST', okHeaders, JSON.stringify({ action: 'bogus', claimedBy: 'c1' })), ctx(runId))
-    const r400BadTot = await blkPost(makeReq(`/api/secrets/recovery-blocks/${runId}`, 'POST', okHeaders, JSON.stringify({ action: 'claim-next-free-block', claimedBy: 'c1', totalCombinations: '-5' })), ctx(runId))
-    console.log(`validation: csrf=${r403.status}, badId=${r400BadId.status}, badAction=${r400BadAct.status}, badTotal=${r400BadTot.status}`)
+    const rBadId = await blkGet(makeReq('/api/secrets/recovery-blocks/bad%20id', 'GET', okHeaders), ctx('bad id'))
+    const rBadAct = await blkPost(makeReq(`/api/secrets/recovery-blocks/${runId}`, 'POST', okHeaders, JSON.stringify({ action: 'bogus', claimedBy: 'c1' })), ctx(runId))
+    const rBadTot = await blkPost(makeReq(`/api/secrets/recovery-blocks/${runId}`, 'POST', okHeaders, JSON.stringify({ action: 'claim-next-free-block', claimedBy: 'c1', totalCombinations: '-5' })), ctx(runId))
+    console.log(`validation: csrf=${r403.status}, badId=${rBadId.status}, badAction=${rBadAct.status}, badTotal=${rBadTot.status}`)
     assert.strictEqual(r403.status, 403)
-    assert.strictEqual(r400BadId.status, 400)
-    assert.strictEqual(r400BadAct.status, 400)
-    assert.strictEqual(r400BadTot.status, 400)
+    const expectedValidationStatus = process.env.MONGODB_URI ? 400 : 503
+    assert.strictEqual(rBadId.status, expectedValidationStatus)
+    assert.strictEqual(rBadAct.status, expectedValidationStatus)
+    assert.strictEqual(rBadTot.status, expectedValidationStatus)
 
     // 2. Concurrent two-client atomic claim test (10 blocks of 2^22 keys)
     const mockCol = createAtomicMockBlockCollection()

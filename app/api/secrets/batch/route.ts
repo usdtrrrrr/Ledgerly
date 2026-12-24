@@ -1,6 +1,6 @@
 // app/api/secrets/batch/route.ts — Paginated batch secret read (max 200 walletIds) for Wallets table in-memory display
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateSecretRoute, checkSecretRateLimit } from '@/lib/auth/secret-auth'
+import { authenticateSecretRoute, checkSecretRateLimit, createRateLimitRejectionResponse } from '@/lib/auth/secret-auth'
 import { getWalletSecretsCollection, recordSecretAudit } from '@/lib/db/secrets-db'
 
 const MAX_BATCH_IDS = 200
@@ -12,9 +12,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 120))) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
-    }
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 120)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit)
 
     const rawBody: unknown = await req.json().catch(() => null)
     if (!isRecord(rawBody) || !Array.isArray(rawBody.walletIds)) {

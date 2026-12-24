@@ -1,7 +1,7 @@
 // app/api/secrets/recovery-templates/[runId]/route.ts — Authenticated, rate-limited single-record Partial Key Recovery template endpoint
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyCsrfOrigin } from '@/lib/auth/cookie-policy'
-import { authenticateSecretRoute, checkSecretRateLimit } from '@/lib/auth/secret-auth'
+import { authenticateSecretRoute, checkSecretRateLimit, createRateLimitRejectionResponse } from '@/lib/auth/secret-auth'
 import { deleteRecoveryTemplateByRunId, findRecoveryTemplateByRunId, upsertRecoveryTemplate } from '@/lib/db/recovery-templates-db'
 import { computeTemplateSignature, parseKeyTemplate } from '@/lib/partial-key-recovery'
 
@@ -28,9 +28,8 @@ const saveHandler = async (req: NextRequest, context: RecoveryTemplateRouteConte
     if (!csrf.ok) return NextResponse.json({ error: csrf.error }, { status: 403, headers: NO_STORE_HEADERS })
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 60))) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429, headers: NO_STORE_HEADERS })
-    }
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 60)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit, { headers: NO_STORE_HEADERS })
     const runId = await parseRunId(context)
     if (!runId) return NextResponse.json({ error: 'Invalid runId' }, { status: 400, headers: NO_STORE_HEADERS })
     const body: unknown = await req.json().catch(() => null)
@@ -61,9 +60,8 @@ export async function GET(req: NextRequest, context: RecoveryTemplateRouteContex
   try {
     const auth = await authenticateSecretRoute(req)
     if (!auth.success) return auth.response
-    if (!(await checkSecretRateLimit(auth.ctx.clientIp, 60))) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429, headers: NO_STORE_HEADERS })
-    }
+    const rateLimit = await checkSecretRateLimit(auth.ctx.clientIp, 60)
+    if (rateLimit !== 'allowed') return createRateLimitRejectionResponse(rateLimit, { headers: NO_STORE_HEADERS })
     const runId = await parseRunId(context)
     if (!runId) return NextResponse.json({ error: 'Invalid runId' }, { status: 400, headers: NO_STORE_HEADERS })
     const doc = await findRecoveryTemplateByRunId(auth.ctx.userId, runId)
