@@ -1,7 +1,7 @@
 // lib/partial-key-recovery/kangaroo-math.ts — Pure secp256k1 Pollard's Kangaroo math for contiguous blank scalar ranges
 import { secp256k1 } from '@noble/curves/secp256k1'
 import { keccak256 } from 'viem'
-import type { ContiguousBlankRange, ParsedKeyTemplate } from './recovery-types'
+import type { ContiguousBlankRange, ParsedKeyTemplate } from '../../recovery-types'
 
 export const BASE_POINT = secp256k1.ProjectivePoint.BASE
 export const CURVE_N = secp256k1.CURVE.n

@@ -8,7 +8,7 @@ import {
   runPartialKeyRecoverySearch,
   type KeyGranularity,
 } from '../lib/partial-key-recovery'
-import { createTemplateBatchStepper } from '../lib/partial-key-recovery/batch-stepper'
+import { createTemplateBatchStepper } from '../lib/partial-key-recovery/engines/linear/batch-stepper'
 import { runStageBenchmarkSync } from '../lib/vanity-stage-bench'
 
 const ZERO = BigInt(0)

@@ -1,7 +1,7 @@
 // lib/partial-key-recovery/template-sync.ts — Client helpers syncing Partial Key Recovery templates via server route and migrating legacy local cache
-import { clearLegacyLocalTemplates, readLegacyLocalTemplates } from './history-storage'
-import type { RecoveryHistoryRecord } from './history-types'
-import type { KeyGranularity } from './recovery-types'
+import { clearLegacyLocalTemplates, readLegacyLocalTemplates } from '../history/history-storage'
+import type { RecoveryHistoryRecord } from '../history/history-types'
+import type { KeyGranularity } from '../recovery-types'
 
 const BASE_PATH = '/api/secrets/recovery-templates'
 

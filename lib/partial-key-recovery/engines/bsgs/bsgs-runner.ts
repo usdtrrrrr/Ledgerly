@@ -7,8 +7,8 @@ import {
   type BsgsSolution,
   type CurvePoint,
 } from './bsgs-math'
-import { bigIntCeilSqrt, BSGS_MAX_COMBINATIONS } from './engine-selector'
-import type { ContiguousBlankRange } from './recovery-types'
+import { bigIntCeilSqrt, BSGS_MAX_COMBINATIONS } from '../../engine-selector'
+import type { ContiguousBlankRange } from '../../recovery-types'
 
 const CHUNK_SIZE = 2048
 const PROGRESS_INTERVAL_MS = 200

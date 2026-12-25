@@ -87,7 +87,7 @@ const renderSessionParity = async (label: string, opts: { cores: number; width: 
 const run = async (): Promise<void> => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
   const { getVanitySessionWorkerCap } = await import('../lib/vanity-perf-mode')
-  const { getDefaultWorkerBudget } = await import('../lib/partial-key-recovery/multi-job-types')
+  const { getDefaultWorkerBudget } = await import('../lib/partial-key-recovery/multi-job/multi-job-types')
 
   const ssrVanity = getVanitySessionWorkerCap()
   const ssrBudget = getDefaultWorkerBudget()

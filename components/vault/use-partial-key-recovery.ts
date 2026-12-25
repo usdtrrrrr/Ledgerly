@@ -15,7 +15,7 @@ import {
 import {
   createInitialHookRunState, executeHookRecoveryLaunch, sumNumberArray, type HookRunState,
 } from '@/lib/partial-key-recovery/launch-wiring'
-import { resolveSingleRunWorkerLimits } from '@/lib/partial-key-recovery/multi-job-types'
+import { resolveSingleRunWorkerLimits } from '@/lib/partial-key-recovery/multi-job/multi-job-types'
 import {
   buildHookSnapshotRecord, computePkrTargetChecks, doesResumeSignatureMatch,
   findActiveResumeRecord, focusDomElement, planHistoryRunLoad,

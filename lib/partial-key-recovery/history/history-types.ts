@@ -1,5 +1,5 @@
 // lib/partial-key-recovery/history-types.ts — Types for Key Recovery state, multi-run history, and sequential shard checkpoints
-import type { KeyGranularity } from './recovery-types'
+import type { KeyGranularity } from '../recovery-types'
 
 export type RecoveryEngineMode = 'linear' | 'bsgs' | 'kangaroo'
 

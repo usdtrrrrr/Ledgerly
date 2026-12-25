@@ -239,8 +239,8 @@ const run = async (): Promise<void> => {
 
   // Case 6: Pollard's Kangaroo O(sqrt(W)) accelerated solver test
   const { secp256k1 } = await import('@noble/curves/secp256k1')
-  const { createKangarooSession } = await import('../lib/partial-key-recovery/kangaroo-coordinator')
-  const { startKangarooWalker } = await import('../lib/partial-key-recovery/kangaroo-walker')
+  const { createKangarooSession } = await import('../lib/partial-key-recovery/engines/kangaroo/kangaroo-coordinator')
+  const { startKangarooWalker } = await import('../lib/partial-key-recovery/engines/kangaroo/kangaroo-walker')
   const { findContiguousBlankRange, parseSecp256k1PublicKey } = await import('../lib/partial-key-recovery')
 
   const kPlantedKey: `0x${string}` = '0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab57c2'

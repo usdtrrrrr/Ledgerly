@@ -1,13 +1,13 @@
 // lib/partial-key-recovery/worker-runner.ts — Core batched-affine worker search loop for tests and fallback execution
 import { createTemplateBatchStepper } from './batch-stepper'
-import { indexToFillIn } from './enumerator'
-import { parseKeyTemplate } from './key-template'
-import { normalizeTargetAddressInput } from './target-normalizer'
+import { indexToFillIn } from '../../enumerator'
+import { parseKeyTemplate } from '../../key-template'
+import { normalizeTargetAddressInput } from '../../target-normalizer'
 import type {
   PartialKeyRecoveryLogSample,
   PartialKeyRecoveryWorkerMessage,
   PartialKeyRecoveryWorkerStartPayload,
-} from './worker-types'
+} from '../../worker-types'
 
 const BATCH_SIZE = 2048
 const PROGRESS_CADENCE_MS = 250

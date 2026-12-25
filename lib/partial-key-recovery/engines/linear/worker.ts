@@ -1,18 +1,18 @@
 // lib/partial-key-recovery/worker.ts — Dedicated Web Worker for batched-affine Partial Key Recovery (250ms progress + safe address samples)
 import { createTemplateBatchStepper } from './batch-stepper'
-import { startBsgsSearch, type BsgsRunnerHandle } from './bsgs-runner'
-import { indexToFillIn } from './enumerator'
-import { findContiguousBlankRange } from './kangaroo-math'
-import { startKangarooWalker, type KangarooWalkerHandle } from './kangaroo-walker'
-import { parseKeyTemplate } from './key-template'
-import type { BlankSlot, KeyGranularity } from './recovery-types'
-import { normalizeTargetAddressInput } from './target-normalizer'
+import { startBsgsSearch, type BsgsRunnerHandle } from '../bsgs/bsgs-runner'
+import { indexToFillIn } from '../../enumerator'
+import { findContiguousBlankRange } from '../kangaroo/kangaroo-math'
+import { startKangarooWalker, type KangarooWalkerHandle } from '../kangaroo/kangaroo-walker'
+import { parseKeyTemplate } from '../../key-template'
+import type { BlankSlot, KeyGranularity } from '../../recovery-types'
+import { normalizeTargetAddressInput } from '../../target-normalizer'
 import type {
   PartialKeyRecoveryLogSample,
   PartialKeyRecoveryWorkerMessage,
   PartialKeyWorkerStartBsgsCmd,
   PartialKeyWorkerStartKangarooCmd,
-} from './worker-types'
+} from '../../worker-types'
 
 const BATCH_SIZE = 4096
 const PROGRESS_INTERVAL_MS = 250

@@ -1,7 +1,7 @@
 // lib/partial-key-recovery/history-builder.ts — Pure helper constructing non-secret RecoveryHistoryRecord snapshots
-import { nowVietnamIsoString } from '../time-vn'
+import { nowVietnamIsoString } from '../../time-vn'
 import { computeMaskedTemplatePreview, computeShardCheckpoints } from './history-storage'
-import { normalizePublicKeyInput, normalizeTargetAddressInput, normalizeTxHashInput } from './target-normalizer'
+import { normalizePublicKeyInput, normalizeTargetAddressInput, normalizeTxHashInput } from '../target-normalizer'
 import type {
   RecoveryBsgsMeta,
   RecoveryEngineMode,
@@ -9,7 +9,7 @@ import type {
   RecoveryHistoryStatus,
   RecoveryKangarooMeta,
 } from './history-types'
-import type { ParsedKeyTemplate } from './recovery-types'
+import type { ParsedKeyTemplate } from '../recovery-types'
 
 export interface BuildHistoryRecordInput {
   readonly id: string

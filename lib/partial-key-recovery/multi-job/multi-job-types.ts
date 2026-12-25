@@ -1,10 +1,10 @@
 // lib/partial-key-recovery/multi-job-types.ts — Shared types and shard/checkpoint helpers for multi-job recovery coordination
 import { getVanitySessionWorkerCap } from '@/lib/vanity-perf-mode'
-import type { RecoveryBlockClient } from './block-sync'
-import { createRecoveryCursor } from './cursor'
-import type { RecoveryEngineMode, ShardRangeCheckpoint } from './history-types'
-import type { KeyGranularity, KeyRecoveryShard } from './recovery-types'
-import { createRecoveryShards } from './sharding'
+import type { RecoveryBlockClient } from '../sync/block-sync'
+import { createRecoveryCursor } from '../cursor'
+import type { RecoveryEngineMode, ShardRangeCheckpoint } from '../history/history-types'
+import type { KeyGranularity, KeyRecoveryShard } from '../recovery-types'
+import { createRecoveryShards } from '../sharding'
 
 export type MultiJobStatus = 'queued' | 'running' | 'stopped' | 'finished' | 'matched' | 'error'
 

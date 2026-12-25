@@ -1,5 +1,5 @@
 // lib/partial-key-recovery/engine-selector.ts — Deterministic routing between Linear Stepper, BSGS (<=32-bit), and Pollard's Kangaroo
-import type { RecoveryEngineMode } from './history-types'
+import type { RecoveryEngineMode } from './history/history-types'
 import type { ContiguousBlankRange } from './recovery-types'
 import { normalizePublicKeyInput } from './target-normalizer'
 

@@ -174,8 +174,8 @@ const run = async (): Promise<void> => {
     const checkedFiles = [
       'lib/partial-key-recovery/sample-format.ts',
       'lib/partial-key-recovery/worker-log.ts',
-      'lib/partial-key-recovery/worker-runner.ts',
-      'lib/partial-key-recovery/worker.ts',
+      'lib/partial-key-recovery/engines/linear/worker-runner.ts',
+      'lib/partial-key-recovery/engines/linear/worker.ts',
       'components/vault/use-partial-key-recovery-log.ts',
       'components/vault/partial-key-recovery-activity-log.tsx',
       'components/vault/partial-key-recovery-sample-row.tsx',

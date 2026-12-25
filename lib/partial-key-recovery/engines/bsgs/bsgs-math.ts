@@ -1,9 +1,9 @@
 // lib/partial-key-recovery/bsgs-math.ts — Deterministic secp256k1 Baby-Step Giant-Step math with batch inversion and exact point verification
 import { secp256k1 } from '@noble/curves/secp256k1'
 import { keccak256 } from 'viem'
-import { BASE_POINT, CURVE_N } from './kangaroo-math'
-import { parseSecp256k1PublicKey } from './public-key-resolver'
-import type { ContiguousBlankRange } from './recovery-types'
+import { BASE_POINT, CURVE_N } from '../kangaroo/kangaroo-math'
+import { parseSecp256k1PublicKey } from '../../public-key-resolver'
+import type { ContiguousBlankRange } from '../../recovery-types'
 
 const FIELD_P = secp256k1.CURVE.Fp.ORDER
 const ZERO = BigInt(0)

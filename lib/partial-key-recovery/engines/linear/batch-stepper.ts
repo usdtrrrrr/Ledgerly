@@ -7,7 +7,7 @@ import {
   stepAffineTableBatch,
   writeFieldElementBytes32,
   type AffinePoint,
-} from '../vanity-batch-affine'
+} from '../../../vanity-batch-affine'
 import {
   BASE_POINT,
   buildPkrAffinePlan,
@@ -17,8 +17,8 @@ import {
   parseAddrBytes20,
   tag32Of20,
 } from './batch-affine-math'
-import { indexToFillIn, materializePrivateKey } from './enumerator'
-import type { ParsedKeyTemplate } from './recovery-types'
+import { indexToFillIn, materializePrivateKey } from '../../enumerator'
+import type { ParsedKeyTemplate } from '../../recovery-types'
 
 const ZERO = BigInt(0)
 const ONE = BigInt(1)

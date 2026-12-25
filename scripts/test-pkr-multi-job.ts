@@ -10,7 +10,7 @@ import {
   type MultiJobState,
   type PartialKeyRecoveryWorkerMessage,
 } from '../lib/partial-key-recovery'
-import type { PartialKeyWorkerCommand } from '../lib/partial-key-recovery/worker'
+import type { PartialKeyWorkerCommand } from '../lib/partial-key-recovery/engines/linear/worker'
 
 const deriveAddr = (privHex: string): string =>
   privateKeyToAddress(`0x${privHex}`)

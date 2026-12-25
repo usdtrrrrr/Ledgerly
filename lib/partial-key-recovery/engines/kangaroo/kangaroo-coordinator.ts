@@ -6,12 +6,12 @@ import {
   solveKangarooCollision,
   type KangarooJumpTable,
 } from './kangaroo-math'
-import { parseSecp256k1PublicKey } from './public-key-resolver'
-import type { ContiguousBlankRange } from './recovery-types'
+import { parseSecp256k1PublicKey } from '../../public-key-resolver'
+import type { ContiguousBlankRange } from '../../recovery-types'
 import type {
   PartialKeyRecoveryWorkerMessage,
   PartialKeyWorkerStartKangarooCmd,
-} from './worker-types'
+} from '../../worker-types'
 
 export interface KangarooSessionOptions {
   readonly targetPublicKey: string

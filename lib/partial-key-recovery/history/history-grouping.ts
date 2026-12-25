@@ -1,6 +1,6 @@
 // lib/partial-key-recovery/history-grouping.ts — Group Partial Key Recovery history by normalized target with wallet labels, stale detection, and row metrics
-import { computeBigIntPercent } from './storage'
-import { canonicalTargetKey } from './target-normalizer'
+import { computeBigIntPercent } from '../storage'
+import { canonicalTargetKey } from '../target-normalizer'
 import type { RecoveryHistoryRecord } from './history-types'
 
 export const STALE_RUNNING_MS = 5 * 60 * 1000

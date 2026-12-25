@@ -1,6 +1,6 @@
 // lib/partial-key-recovery/history-sanitize.ts — Strict allowlist sanitization and forbidden-template stripping for recovery history
-import { toVietnamIsoString } from '../time-vn'
-import { normalizePublicKeyInput, normalizeTargetAddressInput, normalizeTxHashInput, type NormalizedTargetResult } from './target-normalizer'
+import { toVietnamIsoString } from '../../time-vn'
+import { normalizePublicKeyInput, normalizeTargetAddressInput, normalizeTxHashInput, type NormalizedTargetResult } from '../target-normalizer'
 import type {
   RecoveryBsgsMeta, RecoveryEngineMode, RecoveryHistoryRecord,
   RecoveryHistorySource, RecoveryHistoryStatus, RecoveryKangarooMeta, ShardRangeCheckpoint,

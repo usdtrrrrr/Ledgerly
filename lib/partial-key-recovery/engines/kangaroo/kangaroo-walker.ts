@@ -4,7 +4,7 @@ import type {
   PartialKeyKangarooDpEvent,
   PartialKeyKangarooProgressEvent,
   PartialKeyWorkerStartKangarooCmd,
-} from './worker-types'
+} from '../../worker-types'
 
 const BATCH_JUMPS = 256
 const PROGRESS_INTERVAL_MS = 250

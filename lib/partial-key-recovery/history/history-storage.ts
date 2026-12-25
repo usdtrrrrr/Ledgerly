@@ -1,16 +1,16 @@
 // lib/partial-key-recovery/history-storage.ts — Multi-run localStorage history, opt-in template vault, and furthest-offset merge logic
-import { nowVietnamIsoString } from '../time-vn'
-import { findContiguousBlankRange } from './kangaroo-math'
-import { createRecoveryShards } from './sharding'
+import { nowVietnamIsoString } from '../../time-vn'
+import { findContiguousBlankRange } from '../engines/kangaroo/kangaroo-math'
+import { createRecoveryShards } from '../sharding'
 import { computeSummaryFromShards, sanitizeRecoveryHistoryRecord } from './history-sanitize'
-import { canonicalTargetKey } from './target-normalizer'
+import { canonicalTargetKey } from '../target-normalizer'
 import type {
   LocalTemplateEntry,
   RecoveryHistoryFilter,
   RecoveryHistoryRecord,
   ShardRangeCheckpoint,
 } from './history-types'
-import type { ParsedKeyTemplate } from './recovery-types'
+import type { ParsedKeyTemplate } from '../recovery-types'
 
 export const PKR_HISTORY_KEY = 'ledgerly:partial-key-recovery:history:v1'
 export const PKR_SAVE_TEMPLATES_KEY = 'ledgerly:partial-key-recovery:save-templates:v1'

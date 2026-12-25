@@ -1,5 +1,5 @@
 // lib/partial-key-recovery/multi-job-coordinator.ts — Multi-job recovery coordinator sharing hardwareConcurrency-1 workers with FIFO queuing
-import { parseKeyTemplate } from './key-template'
+import { parseKeyTemplate } from '../key-template'
 import {
   buildShardCheckpoints,
   clampWorkerCount,
@@ -12,9 +12,9 @@ import {
   type MultiJobState,
   type MultiJobStatus,
 } from './multi-job-types'
-import { startPartialKeyRecoveryPool, type PartialKeyRecoveryPoolHandle } from './pool'
-import type { KeyRecoveryShard } from './recovery-types'
-import { normalizePublicKeyInput, normalizeTargetAddressInput } from './target-normalizer'
+import { startPartialKeyRecoveryPool, type PartialKeyRecoveryPoolHandle } from '../pool'
+import type { KeyRecoveryShard } from '../recovery-types'
+import { normalizePublicKeyInput, normalizeTargetAddressInput } from '../target-normalizer'
 
 export {
   getDefaultWorkerBudget,

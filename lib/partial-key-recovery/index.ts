@@ -15,7 +15,7 @@ export {
   findContiguousBlankRange,
   solveKangarooCollision,
   type KangarooJumpTable,
-} from './kangaroo-math'
+} from './engines/kangaroo/kangaroo-math'
 
 export {
   parseSecp256k1PublicKey,
@@ -66,7 +66,7 @@ export {
 
 export {
   runPartialKeyRecoverySearch,
-} from './worker-runner'
+} from './engines/linear/worker-runner'
 
 export {
   startPartialKeyRecoveryPool,
@@ -116,14 +116,14 @@ export type {
   RecoveryHistorySyncState,
   RecoveryKangarooMeta,
   ShardRangeCheckpoint,
-} from './history-types'
+} from './history/history-types'
 
 export {
   computeSummaryFromShards,
   sanitizeRecoveryHistoryRecord,
   stripForbiddenTemplateFields,
   toRemoteSyncPayload,
-} from './history-sanitize'
+} from './history/history-sanitize'
 
 export {
   clearLegacyLocalTemplates,
@@ -139,7 +139,7 @@ export {
   PKR_TEMPLATES_KEY,
   readLegacyLocalTemplates,
   saveRecoveryHistory,
-} from './history-storage'
+} from './history/history-storage'
 
 export {
   clearRemoteRecoveryHistory,
@@ -149,12 +149,12 @@ export {
   pushRemoteRecoveryHistory,
   pushRemoteRecoveryHistoryBatch,
   type FetchRemoteHistoryResult,
-} from './history-sync'
+} from './history/history-sync'
 
 export {
   buildRecoveryHistoryRecord,
   type BuildHistoryRecordInput,
-} from './history-builder'
+} from './history/history-builder'
 
 export {
   bigIntCeilSqrt,
@@ -174,17 +174,17 @@ export {
   prepareBsgsTarget,
   verifyBsgsCandidate,
   type BsgsSolution,
-} from './bsgs-math'
+} from './engines/bsgs/bsgs-math'
 
 export {
   startBsgsSearch,
   type BsgsProgressUpdate,
   type BsgsRunnerHandle,
   type BsgsRunnerInput,
-} from './bsgs-runner'
+} from './engines/bsgs/bsgs-runner'
 
 export { pushRecoveryBsgsProgress } from './worker-log'
-export type { RecoveryBsgsMeta } from './history-types'
+export type { RecoveryBsgsMeta } from './history/history-types'
 
 export {
   diffAddressWithTarget,
@@ -223,7 +223,7 @@ export {
   type RecoveryDisplayStatus,
   type RecoveryHistoryGroup,
   type WalletLabelLookupItem,
-} from './history-grouping'
+} from './history/history-grouping'
 
 export {
   createMultiJobCoordinator,
@@ -234,14 +234,14 @@ export {
   type MultiJobMatch,
   type MultiJobStatus,
   type MultiJobState,
-} from './multi-job-coordinator'
+} from './multi-job/multi-job-coordinator'
 
 export {
   fetchRemoteRecoveryTemplate,
   migrateLegacyLocalTemplates,
   saveRemoteRecoveryTemplate,
   type RemoteRecoveryTemplate,
-} from './template-sync'
+} from './sync/template-sync'
 
 export {
   createDynamicBlockTracker,
@@ -252,4 +252,4 @@ export {
   type RecoveryBlockClaimOutcome,
   type RecoveryBlockClient,
   type RecoveryBlockRange,
-} from './block-sync'
+} from './sync/block-sync'

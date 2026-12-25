@@ -1,14 +1,14 @@
 // lib/partial-key-recovery/resume-wiring.ts — Pure target checks, resume lookup, snapshot assembly, DOM focus, and history-run planner
-import { buildRecoveryHistoryRecord } from './history-builder'
-import { isRecordResumable } from './history-storage'
+import { buildRecoveryHistoryRecord } from './history/history-builder'
+import { isRecordResumable } from './history/history-storage'
 import type {
   RecoveryBsgsMeta, RecoveryEngineMode, RecoveryHistoryRecord, RecoveryHistoryStatus, RecoveryKangarooMeta,
-} from './history-types'
+} from './history/history-types'
 import type { KeyGranularity, ParsedKeyTemplate } from './recovery-types'
 import {
   detectAndNormalizePubKeyOrTx, normalizePublicKeyInput, normalizeTargetAddressInput, type NormalizedTargetResult,
 } from './target-normalizer'
-import type { RemoteRecoveryTemplate } from './template-sync'
+import type { RemoteRecoveryTemplate } from './sync/template-sync'
 import { nowVietnamIsoString } from '../time-vn'
 
 export interface PkrTargetChecks {

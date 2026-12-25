@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-25T02-57-43Z` (app version `0.1.41` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-25T04-01-54Z` (app version `0.1.42` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -37,7 +37,7 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/db/` | 10 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `recovery-templates-db`, `recovery-blocks-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
 | `lib/dlp-lab/` | 2 | Finite-field toy-curve arithmetic and live DLP algorithm race (Linear, BSGS, Kangaroo, Pollard's Rho, Pohlig-Hellman) |
 | `lib/guards/` | 8 | Blocklist, entropy tier-1 checks, key/seed/vanity/custom-pool validation guards |
-| `lib/partial-key-recovery/` | 37 | Key template parser, combinadics enumerator, sharding, cursor, batched-affine linear worker (reusing Vanity's pipeline), deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, multi-job coordinator, hook launch/resume wiring helpers, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync, server template sync (`recovery-templates`), dynamic `2^22`-key block claiming (`block-sync`), full-address target diff formatter |
+| `lib/partial-key-recovery/` | 37 | Subfolder layout (`engines/{linear,bsgs,kangaroo}`, `history`, `multi-job`, `sync`): key template parser, combinadics enumerator, sharding, cursor, batched-affine linear worker (reusing Vanity's pipeline), deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, multi-job coordinator, hook launch/resume wiring helpers, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync, server template sync (`recovery-templates`), dynamic `2^22`-key block claiming (`block-sync`), full-address target diff formatter |
 | `lib/sheets/` | 21 | Google Sheets Apps Script client, write queue, dedup, payload mappers, activity reconcile, balance flow, migration, self-test |
 | `lib/storage-backend/` | 5 | Storage routing abstraction (`mongo-backend`, `sheet-backend`, `routing`, `types`) |
 | `lib/tasks/` | 6 | Background task manager types, helpers, local persistence, visibility, task runners |

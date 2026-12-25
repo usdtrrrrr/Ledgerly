@@ -1,7 +1,7 @@
 // lib/partial-key-recovery/public-key-resolver.ts — Parse compressed/uncompressed public keys & recover public points from Ethereum tx hashes via ecrecover
 import { secp256k1 } from '@noble/curves/secp256k1'
 import { keccak256, recoverPublicKey, serializeTransaction, type TransactionSerializable } from 'viem'
-import { BASE_POINT } from './kangaroo-math'
+import { BASE_POINT } from './engines/kangaroo/kangaroo-math'
 import { normalizePublicKeyInput, normalizeTxHashInput } from './target-normalizer'
 
 export interface ParsedPublicKeyInfo {

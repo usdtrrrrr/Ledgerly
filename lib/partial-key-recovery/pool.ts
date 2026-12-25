@@ -1,16 +1,16 @@
 // lib/partial-key-recovery/pool.ts — Web Worker pool orchestrator for Linear (with optional recovery_blocks), BSGS, and Kangaroo
-import { createDynamicBlockTracker, type RecoveryBlockClient } from './block-sync'
-import { startBsgsSearch, type BsgsRunnerHandle } from './bsgs-runner'
+import { createDynamicBlockTracker, type RecoveryBlockClient } from './sync/block-sync'
+import { startBsgsSearch, type BsgsRunnerHandle } from './engines/bsgs/bsgs-runner'
 import { selectRecoveryEngine } from './engine-selector'
-import type { RecoveryEngineMode } from './history-types'
-import { createKangarooSession, type KangarooSessionHandle } from './kangaroo-coordinator'
-import { findContiguousBlankRange } from './kangaroo-math'
+import type { RecoveryEngineMode } from './history/history-types'
+import { createKangarooSession, type KangarooSessionHandle } from './engines/kangaroo/kangaroo-coordinator'
+import { findContiguousBlankRange } from './engines/kangaroo/kangaroo-math'
 import { parseKeyTemplate } from './key-template'
 import type { KeyGranularity, KeyRecoveryShard } from './recovery-types'
 import { createRecoveryShards } from './sharding'
 import { normalizePublicKeyInput, normalizeTargetAddressInput } from './target-normalizer'
-import type { PartialKeyWorkerCommand } from './worker'
-import { runPartialKeyRecoverySearch } from './worker-runner'
+import type { PartialKeyWorkerCommand } from './engines/linear/worker'
+import { runPartialKeyRecoverySearch } from './engines/linear/worker-runner'
 import type { PartialKeyBsgsProgressEvent, PartialKeyRecoveryLogSample, PartialKeyRecoveryWorkerMessage } from './worker-types'
 
 export interface PartialKeyRecoveryPoolOptions {
@@ -34,7 +34,7 @@ export interface PartialKeyRecoveryPoolHandle {
 
 const createDefaultWorker = (): Worker | null => {
   if (typeof window === 'undefined' || typeof Worker === 'undefined') return null
-  try { return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) } catch { return null }
+  try { return new Worker(new URL('./engines/linear/worker.ts', import.meta.url), { type: 'module' }) } catch { return null }
 }
 const idlePoolHandle = (): PartialKeyRecoveryPoolHandle => ({
   shards: [], engineMode: 'linear', isKangaroo: false, isBsgs: false,

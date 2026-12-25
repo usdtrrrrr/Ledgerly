@@ -5,10 +5,10 @@ import {
   GENERATOR_AFFINE_TABLE,
   type AffinePoint,
   type SecpProjectivePoint,
-} from '../vanity-batch-affine'
-import { digestToAddressLowerBody } from '../vanity-byte-matcher'
-import type { BlankSlot, ParsedKeyTemplate } from './recovery-types'
-import { normalizeTargetAddressInput } from './target-normalizer'
+} from '../../../vanity-batch-affine'
+import { digestToAddressLowerBody } from '../../../vanity-byte-matcher'
+import type { BlankSlot, ParsedKeyTemplate } from '../../recovery-types'
+import { normalizeTargetAddressInput } from '../../target-normalizer'
 
 export const CURVE_N = secp256k1.CURVE.n
 export const BASE_POINT = secp256k1.ProjectivePoint.BASE
