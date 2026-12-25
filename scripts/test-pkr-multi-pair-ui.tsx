@@ -13,6 +13,19 @@ const getCardLabels = (host: HTMLElement): string[] =>
 const getPairStartBtn = (host: HTMLElement, index: number): HTMLButtonElement | undefined =>
   Array.from(host.querySelectorAll('[data-pair-id]')[index].querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Start')
 
+const assertNoHoverFocusShift = (btn: HTMLButtonElement, label: string): void => {
+  const before = btn.className
+  const tokens = before.split(/\s+/)
+  assert.ok(!before.includes('hover:'), `${label} Start button must have zero hover:* classes: ${before}`)
+  assert.ok(!tokens.some((t) => /^(focus|focus-visible):(bg-|text-|border-|ring|shadow|opacity)/.test(t)), `${label} Start must not shift visuals on focus: ${before}`)
+  btn.dispatchEvent(new window.Event('mouseover', { bubbles: true }))
+  btn.dispatchEvent(new window.Event('mouseenter', { bubbles: false }))
+  btn.focus()
+  assert.equal(btn.className, before, `${label} Start className must remain identical on hover/focus`)
+  btn.dispatchEvent(new window.Event('mouseleave', { bubbles: false }))
+  btn.blur()
+}
+
 const run = async (): Promise<void> => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
   const prevFetch = globalThis.fetch
@@ -52,15 +65,14 @@ const run = async (): Promise<void> => {
     assert.deepEqual(getCardLabels(host), ['Pair #1', 'Pair #2', 'Pair #3'], 'Adding again yields sequential Pair #1, #2, #3 with no duplicate label')
     console.log('PASS 3-pair add/remove renumbering: [#1,#2,#3] -> rm #2 -> [#1,#2] -> add -> [#1,#2,#3]')
 
-    // 2. Idle Start button styling invariant (no hover/focus visual shift)
+    // 2. Idle Start button styling invariant (all idle enabled share identical bright style; zero hover/focus visual shift)
     const idleBtnClasses = [0, 1, 2].map((i) => getPairStartBtn(host, i)?.className ?? '')
     assert.equal(idleBtnClasses[0], idleBtnClasses[1], 'All idle Start buttons must share identical className')
     assert.equal(idleBtnClasses[1], idleBtnClasses[2], 'All idle Start buttons must share identical className')
-    for (const cls of idleBtnClasses) {
-      assert.ok(!cls.includes('hover:'), `Idle Start button must not change on hover: ${cls}`)
-      assert.ok(!cls.includes('focus:bg-') && !cls.includes('focus-visible:bg-') && !cls.includes('focus:ring') && !cls.includes('focus-visible:ring'), `Idle Start button must not change on focus: ${cls}`)
-    }
-    console.log('PASS idle Start button styling: identical across all idle pairs with zero hover/focus shifts')
+    const btn0Enabled = getPairStartBtn(host, 0)
+    assert.ok(btn0Enabled instanceof HTMLButtonElement && !btn0Enabled.disabled, 'Default idle pair Start is enabled')
+    assertNoHoverFocusShift(btn0Enabled, 'idle-enabled-default')
+    console.log('PASS idle Start button (enabled): identical across idle pairs, bright with zero hover/focus shift')
 
     // 3. Per-pair worker-count control defaults to budget=4, clamped [1, 4]
     const wInput1 = host.querySelector('input[aria-label="Pair #1 workers"]') as HTMLInputElement
@@ -90,15 +102,39 @@ const run = async (): Promise<void> => {
       triggerReactInputChange(tpl3, TPL)
     })
 
+    // Test disabled state from invalid template AND from invalid target vs enabled state
+    await act(async () => { triggerReactInputChange(tpl1, 'invalid-template') })
+    const start0InvalidTpl = getPairStartBtn(host, 0)
+    assert.ok(start0InvalidTpl instanceof HTMLButtonElement && start0InvalidTpl.disabled)
+    const invalidTplCls = start0InvalidTpl.className
+    assertNoHoverFocusShift(start0InvalidTpl, 'idle-invalid-template')
+
+    await act(async () => { triggerReactInputChange(tpl1, TPL) })
     const getStartAllBtn = (): HTMLButtonElement | undefined =>
       Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('Start all'))
     assert.ok(host.textContent?.includes('Optional ('), 'Empty target must show Optional label')
-    assert.ok(getPairStartBtn(host, 0) && !getPairStartBtn(host, 0)?.disabled)
+    const start0Enabled = getPairStartBtn(host, 0)
+    assert.ok(start0Enabled instanceof HTMLButtonElement && !start0Enabled.disabled)
     assert.ok(getStartAllBtn() && !getStartAllBtn()?.disabled)
+    const enabledCls = start0Enabled.className
+    assertNoHoverFocusShift(start0Enabled, 'idle-enabled')
 
     await act(async () => { triggerReactInputChange(tgt1, 'not-an-address') })
-    assert.ok(getPairStartBtn(host, 0)?.disabled)
+    const start0Disabled = getPairStartBtn(host, 0)
+    assert.ok(start0Disabled instanceof HTMLButtonElement && start0Disabled.disabled)
     assert.ok(getStartAllBtn()?.disabled)
+    const disabledCls = start0Disabled.className
+    assertNoHoverFocusShift(start0Disabled, 'idle-invalid-target')
+
+    assert.equal(invalidTplCls, disabledCls, 'Invalid template and invalid target share dimmed disabled styling')
+    assert.notEqual(enabledCls, disabledCls, 'Enabled and disabled idle Start buttons must look clearly distinct')
+    const enabledTokens = enabledCls.split(/\s+/)
+    const disabledTokens = disabledCls.split(/\s+/)
+    assert.ok(enabledTokens.includes('bg-sky-500') && enabledTokens.includes('text-slate-950') && enabledTokens.includes('cursor-pointer'), `Enabled Start must look bright & clickable: ${enabledCls}`)
+    assert.ok(!enabledTokens.includes('opacity-50') && !enabledTokens.includes('cursor-not-allowed'))
+    assert.ok(disabledTokens.includes('bg-slate-900/60') && disabledTokens.includes('text-slate-500') && disabledTokens.includes('opacity-50') && disabledTokens.includes('cursor-not-allowed'), `Disabled Start must look dimmed & non-clickable: ${disabledCls}`)
+    assert.ok(!disabledTokens.includes('bg-sky-500') && !disabledTokens.includes('cursor-pointer'))
+    console.log('PASS enabled vs disabled idle Start: bright bg-sky-500/cursor-pointer vs dimmed opacity-50/cursor-not-allowed, zero hover/focus change')
 
     await act(async () => {
       triggerReactInputChange(tgt1, ADDR_1)

@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-25T02-36-40Z` (app version `0.1.40` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-25T02-57-43Z` (app version `0.1.41` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).

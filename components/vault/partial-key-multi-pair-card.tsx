@@ -1,4 +1,4 @@
-// components/vault/partial-key-multi-pair-card.tsx — Pair card with index-matched label, steady idle Start, running state, and worker control
+// components/vault/partial-key-multi-pair-card.tsx — Pair card with index-matched label, enabled/disabled Start distinction, running state, and worker control
 'use client'
 
 import React, { useMemo, useState } from 'react'
@@ -34,7 +34,6 @@ const BADGE_CLASS: Record<MultiJobStatus | 'idle', string> = {
   matched: 'border-emerald-400 bg-emerald-950/70 text-emerald-200 font-semibold',
   error: 'border-rose-500/50 bg-rose-950/50 text-rose-300',
 }
-
 const CARD_CLASS: Record<MultiJobStatus | 'idle', string> = {
   idle: 'border-slate-800 bg-slate-900/60',
   queued: 'border-amber-500/50 bg-amber-950/15',
@@ -44,8 +43,9 @@ const CARD_CLASS: Record<MultiJobStatus | 'idle', string> = {
   matched: 'border-emerald-500/50 bg-emerald-950/20',
   error: 'border-rose-500/50 bg-rose-950/20',
 }
-
-const IDLE_START_CLASS = 'inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] font-semibold rounded border border-slate-700 bg-slate-800 text-slate-100 focus:outline-none focus-visible:outline-none disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed'
+const START_BASE = 'inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] font-semibold rounded border focus:outline-none focus-visible:outline-none'
+const IDLE_START_ENABLED = `${START_BASE} border-sky-400 bg-sky-500 text-slate-950 cursor-pointer`
+const IDLE_START_DISABLED = `${START_BASE} border-slate-800 bg-slate-900/60 text-slate-500 opacity-50 cursor-not-allowed`
 
 export const PartialKeyMultiPairCard = ({
   pair, index, maxWorkers = 1, state, hasCheckpoint, canRemove, ownWalletCount = 0, onUpdate, onStart, onStop, onResume, onRemove,
@@ -68,6 +68,7 @@ export const PartialKeyMultiPairCard = ({
 
   const status: MultiJobStatus | 'idle' = state?.status ?? 'idle'
   const isRunning = status === 'running' || status === 'queued'
+  const canStart = parsed.isValid && targetCheck.ok
   const totalBig = state?.totalCombinations ? BigInt(state.totalCombinations) : parsed.totalCombinations
   const progressPct = computeBigIntPercent(BigInt(state?.testedCount ?? 0), totalBig)
 
@@ -87,7 +88,7 @@ export const PartialKeyMultiPairCard = ({
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {!isRunning ? (
-            <button type="button" data-start-idle="true" disabled={!parsed.isValid || !targetCheck.ok} onClick={() => onStart(pair.id)} className={IDLE_START_CLASS}>
+            <button type="button" data-start-idle="true" disabled={!canStart} onClick={() => onStart(pair.id)} className={canStart ? IDLE_START_ENABLED : IDLE_START_DISABLED}>
               <Play className="w-3 h-3" /><span>Start</span>
             </button>
           ) : (
