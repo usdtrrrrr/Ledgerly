@@ -8,12 +8,16 @@ import {
   type VanityWorkerEvent,
 } from '@/lib/vanity'
 
+import { safeCompileExclusions } from '@/lib/vanity-exclusion-digest'
+import type { CompiledVanityExclusions } from '@/lib/vanity-exclusions'
+
 const BATCH_SIZE = 2048
 export const PROGRESS_INTERVAL_MS = 250
 const MAX_MESSAGES_PER_SEC_CAP = 8
 
 let isRunning = false
 let activePatterns: ActiveWorkerPattern[] = []
+let activeExclusions: CompiledVanityExclusions = safeCompileExclusions(null)
 let totalAttempts = 0
 let startTimeMs = 0
 let lastProgressReportMs = 0
@@ -49,7 +53,8 @@ const runBatch = (): void => {
   try {
     const { matches, bestSample, bestMatchOverall, nearMissCount, attemptsDone, patternStats } = stepper.stepBatch(
       activePatterns,
-      BATCH_SIZE
+      BATCH_SIZE,
+      activeExclusions
     )
     const baseAttempts = totalAttempts
     totalAttempts += attemptsDone
@@ -128,6 +133,11 @@ globalThis.onmessage = (e: MessageEvent<VanityWorkerCommand>): void => {
     return
   }
 
+  if (cmd.type === 'update-exclusions') {
+    activeExclusions = safeCompileExclusions(cmd.exclusions)
+    return
+  }
+
   if (cmd.type === 'stop') {
     isRunning = false
     if (loopTimer) {
@@ -145,8 +155,9 @@ globalThis.onmessage = (e: MessageEvent<VanityWorkerCommand>): void => {
       clearTimeout(loopTimer)
       loopTimer = null
     }
-    // Compile patterns once at start
+    // Compile patterns and exclusions once at start
     activePatterns = cmd.patterns
+    activeExclusions = safeCompileExclusions(cmd.exclusions)
     totalAttempts = 0
     latestPatternStats = {}
     latestBatchSample = null

@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Cpu, FlaskConical, KeyRound, ShieldCheck } from 'lucide-react'
+import { FlaskConical, KeyRound, ShieldCheck } from 'lucide-react'
 import { DlpAlgorithmLab } from '@/components/vault/dlp-algorithm-lab'
 import { PartialKeyRecoveryActivityLog } from '@/components/vault/partial-key-recovery-activity-log'
 import { PartialKeyRecoveryGrid } from '@/components/vault/partial-key-recovery-grid'
@@ -13,6 +13,7 @@ import { PartialKeyRecoveryResumeStrip } from '@/components/vault/partial-key-re
 import { PartialKeyRecoveryShards } from '@/components/vault/partial-key-recovery-shards'
 import { PartialKeyRecoveryStats } from '@/components/vault/partial-key-recovery-stats'
 import { PartialKeyRecoveryTargetBar } from '@/components/vault/partial-key-recovery-target-bar'
+import { PartialKeyWorkerControl } from '@/components/vault/partial-key-worker-control'
 import { usePartialKeyRecovery } from '@/components/vault/use-partial-key-recovery'
 
 export interface PartialKeyRecoveryPanelProps {
@@ -106,17 +107,14 @@ export const PartialKeyRecoveryPanel = ({
             contiguousRange={rec.contiguousRange} engineSelection={rec.engineSelection} disabled={isRunningOrPaused}
           />
 
-      <div className="flex items-center justify-between p-2.5 rounded-md border border-slate-800 bg-slate-900/70 text-xs font-mono">
-        <span className="flex items-center gap-1.5 text-slate-300">
-          <Cpu className="w-3.5 h-3.5 text-sky-400" />
-          <span>Vanity Core Sync</span>
-        </span>
-        <span className="text-slate-200">
-          {rec.workerCount} {rec.workerCount === 1 ? 'core' : 'cores'} · {rec.workerCount} {rec.workerCount === 1 ? 'shard' : 'shards'}
-          {' '}
-          <span className="text-sky-300">({rec.resumedWorkers !== null ? `Resumed (${rec.resumedWorkers})` : 'Synced'})</span>
-        </span>
-      </div>
+      <PartialKeyWorkerControl
+        value={rec.selectedWorkers}
+        max={rec.maxWorkers}
+        ariaLabel="Single run workers"
+        label="Workers"
+        hint={isRunningOrPaused ? 'Applies on next start' : rec.resumedWorkers !== null ? `Resumed (${rec.resumedWorkers})` : undefined}
+        onChange={rec.setSelectedWorkerCount}
+      />
 
       {rec.errorMsg && <p role="alert" className="text-xs font-mono text-rose-400">{rec.errorMsg}</p>}
 

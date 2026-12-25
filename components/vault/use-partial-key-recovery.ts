@@ -65,7 +65,16 @@ export const usePartialKeyRecovery = ({
   const bsgsMetaRef = useRef({ babySteps: 0, giantStepsDone: 0, maxGiantSteps: 0, estMemoryKb: 0 })
 
   const syncedWorkersCount = Math.max(1, Math.min(16, Math.floor(syncedWorkerCount || 1)))
-  const activeWorkerCount = resumedWorkers ?? syncedWorkersCount
+  const [selectedWorkers, setSelectedWorkersState] = useState<number>(syncedWorkersCount)
+  const userPickedWorkersRef = useRef<boolean>(false)
+  useEffect(() => {
+    setSelectedWorkersState((prev) => (userPickedWorkersRef.current ? Math.max(1, Math.min(syncedWorkersCount, prev)) : syncedWorkersCount))
+  }, [syncedWorkersCount])
+  const setSelectedWorkerCount = useCallback((next: number): void => {
+    userPickedWorkersRef.current = true
+    setSelectedWorkersState(Math.max(1, Math.min(syncedWorkersCount, Math.floor(Number.isFinite(next) ? next : syncedWorkersCount))))
+  }, [syncedWorkersCount])
+  const activeWorkerCount = resumedWorkers ?? selectedWorkers
 
   const parsed = useMemo(() => parseKeyTemplate(template, granularity), [template, granularity])
   const contiguousRange = useMemo(() => (parsed.isValid ? findContiguousBlankRange(parsed) : null), [parsed])
@@ -153,7 +162,7 @@ export const usePartialKeyRecovery = ({
     )
     poolRef.current?.stop(); setErrorMsg(null); setTemplateUnavailableForResume(false)
     if (!canUseRec) { resetMatchesForRun(); setResumedWorkers(null); setSelectedHistoryId(null) }
-    const activeWc = canUseRec && targetRec ? targetRec.workerCount : syncedWorkersCount
+    const activeWc = canUseRec && targetRec ? targetRec.workerCount : selectedWorkers
     if (canUseRec && targetRec) setResumedWorkers(targetRec.workerCount)
 
     const initShards = createRecoveryShards(parsed.totalCombinations, activeWc)
@@ -229,7 +238,7 @@ export const usePartialKeyRecovery = ({
         historyStore.setLiveRunId(null); setResumedWorkers(null); setErrorMsg(msg); setStatus('stopped'); setRunLogStatus('stopped')
       },
     })
-  }, [parsed, isTargetInvalid, addrCheck, pubCheck, secondaryCheck, activeResumeRecord, templateSig, syncedWorkersCount, engineSelection, contiguousRange, historyStore, startRunLog, commitSnapshot, ownEvmAddresses, granularity, effectiveSpeed, pushShardProgress, pushBsgsProgress, pushKangarooProgress, handleDiscoveredMatch, setRunLogStatus, resetMatchesForRun])
+  }, [parsed, isTargetInvalid, addrCheck, pubCheck, secondaryCheck, activeResumeRecord, templateSig, selectedWorkers, engineSelection, contiguousRange, historyStore, startRunLog, commitSnapshot, ownEvmAddresses, granularity, effectiveSpeed, pushShardProgress, pushBsgsProgress, pushKangarooProgress, handleDiscoveredMatch, setRunLogStatus, resetMatchesForRun])
 
   const handlePause = (): void => {
     poolRef.current?.pause(); setStatus('paused'); setRunLogStatus('paused')
@@ -291,6 +300,7 @@ export const usePartialKeyRecovery = ({
 
   return {
     wallets, template, setTemplate, granularity, setGranularity, workerCount: activeWorkerCount, syncedWorkersCount,
+    selectedWorkers, setSelectedWorkerCount, maxWorkers: syncedWorkersCount,
     autoSaveMatches, resumedWorkers, targetAddress, setTargetAddress, isTargetInvalid, status, testedCount,
     ratePerSec, elapsedMs, evaluatedOffsetCount, matches: matchStore.matches, errorMsg, parsed, shards, estimate,
     activeResumeRecord, resumeSignatureMatches, isActiveResumeLocked, templateUnavailableForResume,

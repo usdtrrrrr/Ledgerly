@@ -12,6 +12,8 @@ import {
   getCachedDigestLengthIndex, matchDigestAgainstCompiled, scoreDigestNibblePrefix, verifyDigestRulesMatch,
 } from '@/lib/vanity-byte-matcher'
 import type { DigestLengthIndex } from '@/lib/vanity-digest-index'
+import { isDigestExcluded } from '@/lib/vanity-exclusion-digest'
+import { isAddressExcluded, type CompiledVanityExclusions, type VanityExclusionConfig } from '@/lib/vanity-exclusions'
 import { hasAnyTargetGroup } from '@/lib/vanity-target-matcher'
 import {
   computeMultinomialCharCountProbability, parseCharCountSpec, serializeCharCountSpec,
@@ -80,8 +82,9 @@ export type ActiveWorkerPattern = Pick<
 >
 
 export type VanityWorkerCommand =
-  | { type: 'start'; patterns: ActiveWorkerPattern[] }
+  | { type: 'start'; patterns: ActiveWorkerPattern[]; exclusions?: VanityExclusionConfig }
   | { type: 'update-patterns'; patterns: ActiveWorkerPattern[] }
+  | { type: 'update-exclusions'; exclusions?: VanityExclusionConfig }
   | { type: 'stop' }
 
 export type VanityWorkerEvent =
@@ -113,11 +116,15 @@ export const getDefaultWorkerCount = (): number => clampWorkerCount()
 export const verifyAndFormatMatch = (
   privateKey: `0x${string}`,
   expectedAddressLower: string,
-  patterns?: ActiveWorkerPattern[]
+  patterns?: ActiveWorkerPattern[],
+  exclusions?: CompiledVanityExclusions
 ): string => {
   const recomputed = privateKeyToAddress(privateKey)
   if (recomputed.toLowerCase() !== expectedAddressLower.toLowerCase()) {
     throw new Error('Address verification mismatch against viem privateKeyToAddress')
+  }
+  if (exclusions && isAddressExcluded(recomputed, exclusions)) {
+    throw new Error('Recomputed address matched an active exclusion rule')
   }
   if (patterns && patterns.length > 0) {
     const ruleHit = matchAddressAgainstRules(recomputed.slice(2).toLowerCase(), patterns, () => recomputed.slice(2))
@@ -195,7 +202,8 @@ export const createVanityStepper = (onCandidatePublicAddress?: (address: string)
 
   return {
     getBaseKeyDigestHex: (): string => Array.from(keccak_256(scalarToBytes32(baseScalar, baseKeyBuf32)), (b) => HEX_TABLE[b]).join(''),
-    stepBatch: (patterns: ActiveWorkerPattern[], count: number) => {
+    stepBatch: (patterns: ActiveWorkerPattern[], count: number, exclusions?: CompiledVanityExclusions) => {
+      const exclusionsActive = Boolean(exclusions?.active)
       if (cachedPatternsRef !== patterns) {
         cachedPatternsRef = patterns
         cachedCompiled = compileNibblePatterns(patterns)
@@ -236,13 +244,16 @@ export const createVanityStepper = (onCandidatePublicAddress?: (address: string)
           batchSample = { address: `0x${bodyHex}`, ...score, ...(score.matchedPrefixLen > 0 ? { highlightRange: [2, 2 + score.matchedPrefixLen] } : {}) }
         }
 
+        if (exclusionsActive && exclusions && isDigestExcluded(digest, exclusions)) {
+          continue
+        }
         const matched = cachedDigestIndex !== null
           ? (checkDigestIndexed(digest, cachedDigestIndex) ? verifyDigestRulesMatch(digest, patterns, patternCounters) : null)
           : matchDigestAgainstCompiled(digest, cachedCompiled, patterns, patternCounters)
         if (matched) {
           const matchedScalar = (baseScalar + BigInt(offset)) % CURVE_N
           const privateKey = `0x${matchedScalar.toString(16).padStart(64, '0')}` as `0x${string}`
-          const verifiedAddress = verifyAndFormatMatch(privateKey, `0x${matched.bodyLower}`, patterns)
+          const verifiedAddress = verifyAndFormatMatch(privateKey, `0x${matched.bodyLower}`, patterns, exclusions)
           matches.push({
             address: verifiedAddress, privateKey, matchedPattern: matched.hit.label,
             ...(matched.hit.customLabel ? { matchedLabel: matched.hit.customLabel } : {}),

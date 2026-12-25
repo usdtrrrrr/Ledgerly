@@ -89,10 +89,12 @@ export const PartialKeyMultiPairPanel = ({
       )}
 
       <div className="space-y-2.5">
-        {mj.pairs.map((pair) => (
+        {mj.pairs.map((pair, idx) => (
           <PartialKeyMultiPairCard
             key={pair.id}
             pair={pair}
+            index={idx}
+            maxWorkers={mj.budget}
             state={mj.jobStates[pair.id]}
             hasCheckpoint={Boolean(mj.savedCheckpoints[pair.id] || pair.savedShards?.length)}
             canRemove={mj.pairs.length > 1}

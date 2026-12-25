@@ -69,7 +69,7 @@ types -> lib -> store -> components -> app. Imports flow one way only.
 - Tier 2 (save, secret, sync, shared code): also paste build output, full diff, and sha256sum of changed files.
 - If a command fails or hangs, paste the failure and stop.
 - Do not run scripts against real data unless told.
-- New reports use daily UTC subfolders created via `mkdir -p report/$(date -u +%Y-%m-%d)` with timestamp-first filenames (`report/YYYY-MM-DD/<UTC-timestamp>-<topic>-report.md`), never overwrite existing files, and leave the 82 legacy flat files in `report/` untouched.
+- New reports use daily UTC subfolders created via `mkdir -p report/$(date -u +%Y-%m-%d)` with per-folder 3-digit sequence filenames `report/YYYY-MM-DD/NNN-<topic>-report.md` (`001`, `002`, ..., picked as highest existing `NNN` in that folder plus one). Collision-avoidance: before writing, verify no file in that folder already uses prefix `NNN-` and the target path does not exist; never overwrite or reuse a number. Every new report's first line must state the full UTC timestamp of the run (`date -u +%Y-%m-%dT%H-%M-%SZ`). Leave previously reorganized files unrenamed.
 - Every report includes the literal `git diff --stat` against the previous commit.
 - Commit after each task with a descriptive message.
 

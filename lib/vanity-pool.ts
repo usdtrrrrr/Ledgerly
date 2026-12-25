@@ -3,6 +3,8 @@ import {
   clampWorkerCount, verifyAndFormatMatch, type ActiveWorkerPattern, type VanityCandidateSample,
   type VanityPerPatternCounters, type VanityStopMode, type VanityStopReason, type VanityWorkerCommand, type VanityWorkerEvent,
 } from '@/lib/vanity'
+import { safeCompileExclusions } from '@/lib/vanity-exclusion-digest'
+import type { VanityExclusionConfig } from '@/lib/vanity-exclusions'
 import {
   areAllPoolTargetsSatisfied, createTargetPoolTrackerState, filterRemainingPoolPatterns, recordQualifiedPoolMatch,
 } from '@/lib/vanity-target-pool'
@@ -29,10 +31,11 @@ export interface VanityPoolCallbacks {
 export const createVanityWorkerPool = (
   params: {
     patterns: ActiveWorkerPattern[]; workerCount?: number; stopMode?: VanityStopMode; targetMatches?: number
-    targetSeconds?: number; maxRunSeconds?: number; maxAttempts?: number; dropFulfilledPatterns?: boolean; spawnWorker: () => Worker
+    targetSeconds?: number; maxRunSeconds?: number; maxAttempts?: number; dropFulfilledPatterns?: boolean; exclusions?: VanityExclusionConfig; spawnWorker: () => Worker
   } & VanityPoolCallbacks
 ): { stop: () => void; updatePatterns: (nextPatterns: ActiveWorkerPattern[]) => void; workerCount: number; getStatsSnapshot: () => VanityPoolStatsSnapshot } => {
   const count = clampWorkerCount(params.workerCount), stopMode = params.stopMode ?? 'matches'
+  const compiledExclusions = safeCompileExclusions(params.exclusions)
   const maxMatches = Math.max(1, Math.min(50, params.targetMatches ?? 5))
   const modeDurationSec = stopMode === 'duration' ? Math.max(1, Math.min(86_400, params.targetSeconds ?? 30)) : 86_400
   const hardLimitSec = Math.max(1, Math.min(86_400, params.maxRunSeconds ?? 600))
@@ -153,7 +156,7 @@ export const createVanityWorkerPool = (
       } else if (ev.type === 'found') {
         if (stopMode === 'matches' && areAllPatternTargetsSatisfied()) return
         try {
-          const verified = verifyAndFormatMatch(ev.privateKey, ev.address, Array.from(allKnownPatterns.values()))
+          const verified = verifyAndFormatMatch(ev.privateKey, ev.address, Array.from(allKnownPatterns.values()), compiledExclusions)
           const lower = verified.toLowerCase()
           if (seenAddresses.has(lower)) return
           recordQualifiedPoolMatch(targetTracker, ev.matchedPatternIds, allKnownPatterns, ev.targetQualified)
@@ -187,7 +190,7 @@ export const createVanityWorkerPool = (
       if (!active) return
       terminateAll(); params.onError(err.message || 'Vanity worker execution error')
     }
-    worker.postMessage({ type: 'start', patterns: activePatterns } satisfies VanityWorkerCommand)
+    worker.postMessage({ type: 'start', patterns: activePatterns, ...(params.exclusions ? { exclusions: params.exclusions } : {}) } satisfies VanityWorkerCommand)
   }
 
   return { workerCount: count, stop: (): void => finishWithReason('User stop'), updatePatterns, getStatsSnapshot }

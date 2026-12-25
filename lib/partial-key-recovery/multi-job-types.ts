@@ -11,6 +11,7 @@ export interface MultiJobDefinition {
   readonly id: string
   readonly template: string
   readonly granularity: KeyGranularity
+  readonly workerCount?: number
   readonly targetAddress?: string
   readonly targetPublicKey?: string
   readonly matchAddresses?: readonly string[]
@@ -60,6 +61,12 @@ export interface MultiJobCoordinatorOptions {
 export const getDefaultWorkerBudget = (hardwareConcurrency?: number): number => {
   const detected = hardwareConcurrency ?? (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2)
   return Math.max(1, Math.floor((Number.isFinite(detected) && detected > 0 ? detected : 2) - 1))
+}
+
+export const clampWorkerCount = (requested: number | undefined, hardwareConcurrency?: number): number => {
+  const max = getDefaultWorkerBudget(hardwareConcurrency)
+  if (requested === undefined || !Number.isFinite(requested)) return max
+  return Math.max(1, Math.min(max, Math.floor(requested)))
 }
 
 export const buildShardCheckpoints = (

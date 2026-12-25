@@ -6,13 +6,16 @@ import {
 } from '@/lib/vanity-seed-core'
 import { normalizeVanitySeedWordCount, VANITY_DEFAULT_SEED_WORD_COUNT, type VanitySeedWordCount } from '@/lib/vanity-seed-words'
 import { createPatternCounters, matchAddressAgainstRules, scoreCandidatePrefix } from '@/lib/vanity-matcher'
+import { safeCompileExclusions } from '@/lib/vanity-exclusion-digest'
+import { isAddressExcluded, type CompiledVanityExclusions, type VanityExclusionConfig } from '@/lib/vanity-exclusions'
 import type { ActiveWorkerPattern, VanityCandidateSample, VanityPerPatternCounters } from '@/lib/vanity'
 
 export type { VanitySeedScanMode, VanitySeedWordCount }
 
 export type VanitySeedWorkerCommand =
-  | { type: 'start'; patterns: ActiveWorkerPattern[]; scanMode: VanitySeedScanMode; wordCount?: VanitySeedWordCount }
+  | { type: 'start'; patterns: ActiveWorkerPattern[]; scanMode: VanitySeedScanMode; wordCount?: VanitySeedWordCount; exclusions?: VanityExclusionConfig }
   | { type: 'update-patterns'; patterns: ActiveWorkerPattern[] }
+  | { type: 'update-exclusions'; exclusions?: VanityExclusionConfig }
   | { type: 'stop' }
 
 export type VanitySeedWorkerEvent =
@@ -66,6 +69,7 @@ const PROGRESS_INTERVAL_MS = 250
 let isRunning = false
 let runGenerationId = 0
 let activePatterns: ActiveWorkerPattern[] = []
+let activeExclusions: CompiledVanityExclusions = safeCompileExclusions(null)
 let scanMaxIndex = 0
 let activeWordCount: VanitySeedWordCount = VANITY_DEFAULT_SEED_WORD_COUNT
 let totalAttempts = 0
@@ -106,6 +110,7 @@ const runBatch = async (genId: number): Promise<void> => {
           totalAttempts += 1
           const acct = accounts[i]
           const body = acct.address.slice(2).toLowerCase()
+          if (activeExclusions.active && isAddressExcluded(body, activeExclusions)) continue
           const score = scoreCandidatePrefix(body, activePatterns)
           if (score.isNearMiss) nearMissCount += 1
 
@@ -180,13 +185,14 @@ const runBatch = async (genId: number): Promise<void> => {
 globalThis.onmessage = (e: MessageEvent<VanitySeedWorkerCommand>): void => {
   const cmd = e.data
   if (cmd.type === 'update-patterns') { activePatterns = cmd.patterns; return }
+  if (cmd.type === 'update-exclusions') { activeExclusions = safeCompileExclusions(cmd.exclusions); return }
   if (cmd.type === 'stop') {
     isRunning = false; runGenerationId += 1; state = null
     emit({ type: 'stopped', attempts: totalAttempts, seeds: totalSeeds, elapsedMs: startTimeMs ? Math.round(performance.now() - startTimeMs) : 0 })
     return
   }
   if (cmd.type === 'start') {
-    runGenerationId += 1; activePatterns = cmd.patterns; scanMaxIndex = getMaxIndexForScanMode(cmd.scanMode)
+    runGenerationId += 1; activePatterns = cmd.patterns; activeExclusions = safeCompileExclusions(cmd.exclusions); scanMaxIndex = getMaxIndexForScanMode(cmd.scanMode)
     activeWordCount = normalizeVanitySeedWordCount(cmd.wordCount)
     totalAttempts = 0; totalSeeds = 0; nearMissCount = 0; bestMatchOverall = null; patternStats = createPatternCounters(cmd.patterns)
     startTimeMs = performance.now(); lastSampleReportMs = 0; lastProgressReportMs = startTimeMs; state = createSeedDeriverState(); isRunning = true

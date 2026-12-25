@@ -1,4 +1,4 @@
-// components/vault/use-partial-key-multi-jobs.ts — Multi-pair hook reusing createMultiJobCoordinator, remote templates, history, and recovery_blocks
+// components/vault/use-partial-key-multi-jobs.ts — Multi-pair hook with renumbering, per-pair worker count, and coordinator wiring
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,19 +18,25 @@ export interface MultiPairDraft {
   readonly template: string
   readonly target: string
   readonly granularity: KeyGranularity
+  readonly workerCount: number
   readonly savedShards?: readonly ShardRangeCheckpoint[]
   readonly templateSynced: boolean | null
 }
 
+type PairPatch = Partial<Pick<MultiPairDraft, 'template' | 'target' | 'granularity' | 'label' | 'workerCount'>>
 const DEFAULT_SAMPLE_TEMPLATE = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab____'
 const makePairId = (): string => `pkr-pair-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+const clampWc = (n: number, max: number): number => Math.max(1, Math.min(max, Math.floor(Number.isFinite(n) ? n : max)))
+const renumberPairs = (list: readonly MultiPairDraft[]): MultiPairDraft[] =>
+  list.map((p, idx) => ({ ...p, label: `Pair #${idx + 1}` }))
 
 export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
-  const budget = getDefaultWorkerBudget(hardwareConcurrency)
+  const [detectedBudget, setDetectedBudget] = useState<number>(() => getDefaultWorkerBudget(hardwareConcurrency))
+  const budget = hardwareConcurrency !== undefined ? getDefaultWorkerBudget(hardwareConcurrency) : detectedBudget
   const wallets = useWalletStore((s) => s.wallets)
   const ownEvmAddresses = useMemo(() => wallets.filter((w) => w.address.startsWith('0x')).map((w) => w.address.toLowerCase()), [wallets])
   const [pairs, setPairs] = useState<MultiPairDraft[]>([
-    { id: 'pkr-pair-initial-1', label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', templateSynced: null },
+    { id: 'pkr-pair-initial-1', label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: budget, templateSynced: null },
   ])
   const [jobStates, setJobStates] = useState<Record<string, MultiJobState>>({})
   const [savedCheckpoints, setSavedCheckpoints] = useState<Record<string, MultiJobCheckpoint>>({})
@@ -38,6 +44,13 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
   const [notice, setNotice] = useState<string | null>(null)
   const coordinatorsRef = useRef<Map<string, ReturnType<typeof createMultiJobCoordinator>>>(new Map())
   const masterRef = useRef<ReturnType<typeof createMultiJobCoordinator> | null>(null)
+
+  useEffect(() => {
+    if (hardwareConcurrency !== undefined) return
+    const next = getDefaultWorkerBudget()
+    setDetectedBudget(next)
+    setPairs((prev) => prev.map((p) => (p.workerCount === 1 && next > 1 ? { ...p, workerCount: next } : p)))
+  }, [hardwareConcurrency])
 
   const stopAll = useCallback((): void => {
     masterRef.current?.stopAll()
@@ -74,11 +87,11 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
     const trimmed = p.target.trim()
     const isPub = /^(?:0x)?(?:02|03)[0-9a-fA-F]{64}$/.test(trimmed) || /^(?:0x)?04[0-9a-fA-F]{128}$/.test(trimmed)
     return {
-      id: p.id, template: p.template, granularity: p.granularity,
+      id: p.id, template: p.template, granularity: p.granularity, workerCount: clampWc(p.workerCount, budget),
       ...(trimmed ? (isPub ? { targetPublicKey: trimmed } : { targetAddress: trimmed }) : ownEvmAddresses.length > 0 ? { matchAddresses: ownEvmAddresses } : {}),
       ...(p.savedShards?.length ? { savedShards: p.savedShards } : {}),
     }
-  }, [ownEvmAddresses])
+  }, [budget, ownEvmAddresses])
 
   const runCoordinator = useCallback((subset: readonly MultiPairDraft[], isMaster: boolean): void => {
     const byId = new Map(subset.map((p) => [p.id, p]))
@@ -116,19 +129,28 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
   }, [budget, persistPairMeta, stopAll, toDefinition])
 
   const addPair = (): void => {
-    setPairs((prev) => [
+    setPairs((prev) => renumberPairs([
       ...prev,
-      { id: makePairId(), label: `Pair #${prev.length + 1}`, template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', templateSynced: null },
-    ])
+      { id: makePairId(), label: '', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: budget, templateSynced: null },
+    ]))
   }
-  const updatePair = (id: string, patch: Partial<Pick<MultiPairDraft, 'template' | 'target' | 'granularity' | 'label'>>): void => {
-    setPairs((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch, savedShards: undefined } : p)))
+  const updatePair = (id: string, patch: PairPatch): void => {
+    const resetsShards = 'template' in patch || 'target' in patch || 'granularity' in patch
+    setPairs((prev) => prev.map((p) => (
+      p.id === id
+        ? {
+            ...p, ...patch,
+            ...(patch.workerCount !== undefined ? { workerCount: clampWc(patch.workerCount, budget) } : {}),
+            ...(resetsShards ? { savedShards: undefined } : {}),
+          }
+        : p
+    )))
   }
   const removePair = (id: string): void => {
     masterRef.current?.stopJob(id)
     coordinatorsRef.current.get(id)?.stopJob(id)
     coordinatorsRef.current.delete(id)
-    setPairs((prev) => prev.filter((p) => p.id !== id))
+    setPairs((prev) => renumberPairs(prev.filter((p) => p.id !== id)))
   }
   const startPair = (id: string): void => {
     const pair = pairs.find((p) => p.id === id)

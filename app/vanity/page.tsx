@@ -1,6 +1,7 @@
 // app/vanity/page.tsx — Vanity address generator page with SheetRoutingToggle and VanityPanel
 import React from 'react'
 import { SheetRoutingToggle } from '@/components/vault/sheet-routing-toggle'
+import { VanityExclusionsPanel } from '@/components/vault/vanity-exclusions-panel'
 import { VanityPanel } from '@/components/vault/vanity-panel'
 
 export default function VanityPage(): React.ReactElement {
@@ -16,6 +17,7 @@ export default function VanityPage(): React.ReactElement {
         <SheetRoutingToggle compact />
       </div>
       <VanityPanel />
+      <VanityExclusionsPanel />
     </div>
   )
 }

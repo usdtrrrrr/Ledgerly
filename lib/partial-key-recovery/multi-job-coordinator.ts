@@ -2,6 +2,7 @@
 import { parseKeyTemplate } from './key-template'
 import {
   buildShardCheckpoints,
+  clampWorkerCount,
   getDefaultWorkerBudget,
   resolveJobShards,
   type MultiJobCheckpoint,
@@ -153,10 +154,12 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
       const nextJob = queue[0]
       const free = budget - usedWorkers
       const fixedWc = nextJob.savedShards?.length ?? 0
-      const share = fixedWc > 0 ? fixedWc : Math.max(1, Math.floor(free / Math.max(1, queue.length)))
-      if (fixedWc > 0 && handles.size > 0 && free < fixedWc) break
+      const requestedWc = nextJob.workerCount !== undefined ? clampWorkerCount(nextJob.workerCount, options.hardwareConcurrency) : 0
+      const targetWc = fixedWc > 0 ? fixedWc : requestedWc
+      if (targetWc > 0 && handles.size > 0 && free < targetWc) break
+      const alloc = targetWc > 0 ? Math.min(free, targetWc) : Math.max(1, Math.floor(free / Math.max(1, queue.length)))
       queue.shift()
-      startJob(nextJob, Math.max(1, fixedWc > 0 ? fixedWc : Math.min(free, share)))
+      startJob(nextJob, Math.max(1, fixedWc > 0 ? fixedWc : alloc))
     }
     emitUpdate()
     maybeFinishAll()

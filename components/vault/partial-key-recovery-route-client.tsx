@@ -10,14 +10,18 @@ import { readStoredPref, VANITY_AUTO_SAVE_KEY } from '@/lib/autostart-manager'
 import { getDefaultWorkerBudget } from '@/lib/partial-key-recovery'
 
 export const PartialKeyRecoveryRouteClient = (): React.ReactElement => {
-  const [workerBudget, setWorkerBudget] = useState<number>(4)
+  const [hwConcurrency, setHwConcurrency] = useState<number | undefined>(undefined)
   const [autoSaveMatches, setAutoSaveMatches] = useState<boolean>(false)
 
   useEffect(() => {
-    setWorkerBudget(getDefaultWorkerBudget())
+    const detected = typeof navigator !== 'undefined' && Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0
+      ? Math.floor(navigator.hardwareConcurrency)
+      : 2
+    setHwConcurrency(detected)
     setAutoSaveMatches(readStoredPref(VANITY_AUTO_SAVE_KEY, false))
   }, [])
 
+  const workerBudget = getDefaultWorkerBudget(hwConcurrency)
   const getLiveAutoSaveToggle = (): boolean => readStoredPref(VANITY_AUTO_SAVE_KEY, false)
 
   return (
@@ -44,7 +48,7 @@ export const PartialKeyRecoveryRouteClient = (): React.ReactElement => {
         getLiveAutoSaveToggle={getLiveAutoSaveToggle}
       />
 
-      <PartialKeyMultiPairPanel />
+      <PartialKeyMultiPairPanel hardwareConcurrency={hwConcurrency} />
     </div>
   )
 }

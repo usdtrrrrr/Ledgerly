@@ -180,6 +180,58 @@ const main = async (): Promise<void> => {
   assert.equal(emptyScanSt?.match, null, 'Empty-target scan-only job must have no match')
   console.log('PASS empty-target: matchAddresses matched & scan-only job finished cleanly')
 
+  // 5. Explicit per-job workerCount spawns N workers and splits shards cleanly (no silent shrink to 1)
+  const spawnedShards: Array<{ shardIndex: number; totalShards: number; start: string; end: string }> = []
+  const explicitWorkers: Worker[] = []
+  const makeSpyWorker = (): Worker => {
+    let closed = false
+    const wObj = {
+      onmessage: null as ((ev: MessageEvent<PartialKeyRecoveryWorkerMessage>) => void) | null,
+      onerror: null as ((ev: ErrorEvent) => void) | null,
+      postMessage: (cmd: PartialKeyWorkerCommand) => {
+        if (cmd.type === 'start') {
+          spawnedShards.push({ shardIndex: cmd.shardIndex, totalShards: cmd.totalShards, start: cmd.startIndex, end: cmd.endIndex })
+          setTimeout(() => {
+            if (!closed && wObj.onmessage) {
+              wObj.onmessage({
+                data: { type: 'finished', shardIndex: cmd.shardIndex, testedCount: 1, finalOffset: cmd.endIndex, found: false },
+              } as unknown as MessageEvent<PartialKeyRecoveryWorkerMessage>)
+            }
+          }, 10)
+        }
+      },
+      terminate: () => { closed = true },
+    }
+    const castW = wObj as unknown as Worker
+    explicitWorkers.push(castW)
+    return castW
+  }
+  await new Promise<void>((resolve) => {
+    const coord = createMultiJobCoordinator({
+      hardwareConcurrency: 5,
+      jobs: [
+        { id: 'job-3w-a', template: `${keyA.slice(0, 62)}__`, granularity: 'nibble', workerCount: 3 },
+        { id: 'job-3w-b', template: `${keyB.slice(0, 62)}__`, granularity: 'nibble', workerCount: 3 },
+      ],
+      spawnWorker: makeSpyWorker,
+      onAllDone: () => resolve(),
+    })
+    assert.equal(coord.budget, 4)
+    coord.start()
+    const st = coord.getStates()
+    assert.equal(st[0].status, 'running')
+    assert.equal(st[0].workerCount, 3, 'Job A must run with requested 3 workers')
+    assert.equal(st[1].status, 'queued', 'Job B requesting 3w must queue under 4w budget instead of shrinking to 1w')
+  })
+  assert.equal(explicitWorkers.length, 6, '3 workers spawned for Job A + 3 workers spawned for Job B')
+  const firstJobShards = spawnedShards.slice(0, 3)
+  assert.deepEqual(firstJobShards.map((s) => s.totalShards), [3, 3, 3])
+  assert.equal(firstJobShards[0].start, '0')
+  assert.equal(firstJobShards[0].end, firstJobShards[1].start)
+  assert.equal(firstJobShards[1].end, firstJobShards[2].start)
+  assert.equal(firstJobShards[2].end, '256')
+  console.log('PASS explicit workerCount N-worker shard split: 3w+3w queued under 4w budget, shards [0..85, 85..170, 170..256]')
+
   console.log('\nALL PKR MULTI-JOB COORDINATOR TESTS PASSED')
 }
 

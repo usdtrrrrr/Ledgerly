@@ -27,10 +27,12 @@
 - Never write "production-ready" or "complete". List the remaining gaps instead.
 
 ## Reporting
-- Never report in chat. Create a NEW file in a daily UTC subfolder every run; never overwrite and do not move legacy flat files in `report/`.
-- Create the folder and get the timestamp by running:
-  `mkdir -p report/$(date -u +%Y-%m-%d)` and `date -u +%Y-%m-%dT%H-%M-%SZ`
-  Path = `report/YYYY-MM-DD/<UTC-timestamp>-<topic>-report.md`.
+- Never report in chat. Create a NEW file in a daily UTC subfolder every run; never overwrite and leave previously reorganized report files unrenamed.
+- Create the folder and pick the next sequence number by running:
+  `d=$(date -u +%Y-%m-%d); mkdir -p "report/$d"; n=$(ls -1 "report/$d" 2>/dev/null | sed -n 's/^\([0-9][0-9][0-9]\)-.*/\1/p' | sort -n | tail -n 1); next=$(printf "%03d" $((10#${n:-0} + 1)))`
+  Collision-avoidance step: verify `[ ! -e "report/$d/${next}-<topic>-report.md" ]` and that no file in `report/$d/` already starts with `${next}-`; if one does, stop and increment rather than overwriting or reusing a number.
+  Path = `report/YYYY-MM-DD/NNN-<topic>-report.md` (e.g. `report/2026-12-24/001-example-report.md`).
+- Every new report's **first line** must state the full UTC timestamp of the run (from `date -u +%Y-%m-%dT%H-%M-%SZ`).
 - Sections: What changed, Reused (existing files used), Changed, New, Literal evidence,
   Problems, Noticed (up to 3 weaknesses or improvement ideas seen in the code; do not
   act on them), Next step.

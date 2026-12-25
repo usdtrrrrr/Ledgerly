@@ -22,7 +22,7 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/` | 323 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
 | `docs/` | 1 | Self-hosting guide (`docs/SETUP.md`) |
 | `scripts/` | 117 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
-| `report/` | 82 legacy + `YYYY-MM-DD/` | Append-only timestamped run reports (82 legacy flat files + daily UTC subfolders `report/YYYY-MM-DD/` for new runs) |
+| `report/` | `YYYY-MM-DD/` | Append-only run reports organized by UTC date (`report/YYYY-MM-DD/NNN-<topic>-report.md` for new runs; previously reorganized legacy timestamped files kept unrenamed) |
 | `public/` | 10 | Static image assets under `public/assets/aistudio/` |
 | Root files | 16 | `GLOBAL-RULES.md`, `RULES.md`, `README.md`, `package.json`, `bun.lock`, `next.config.ts`, `middleware.ts`, `tsconfig.json`, `eslint.config.mjs`, `.eslintrc.json`, `postcss.config.mjs`, `netlify.toml`, `metadata.json`, `.env.example`, `.gitignore`, `next-env.d.ts` |
 
@@ -168,7 +168,7 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 - **File size (`RULES.md §3`)**: New modules <=200 code lines; components 80–150 lines; API routes <100 lines. Put new logic in focused helper modules instead of growing oversized files (`store/wallets.ts`, etc.).
 - **Type safety (`RULES.md §8`)**: TypeScript strict; no `any`, no `@ts-ignore`, avoid `as` casts (use type guards and Zod).
 - **Secrets & DB (`RULES.md §5–6`)**: Route all `wallet_addresses` writes through `writeWalletAddressRecord()`. Never include private keys/seeds/WIF in `/api/addresses*`, `/api/vanity/*`, logs, URLs, or RPC payloads. Use stable `userId` scoping (`resolveVanityPresetUserScope` / `validateSessionToken`), never raw per-device session cookies. Env vars stay server-only except explicit `NEXT_PUBLIC_*` build metadata.
-- **Verification & versioning (`RULES.md §9–10`, `GLOBAL-RULES.md`)**: Bump `package.json` patch version for code/UI/config changes (docs/reports/offline scripts exempt). Run `typecheck`, `lint`, and `build`; create daily subfolder `mkdir -p report/$(date -u +%Y-%m-%d)` and save a new timestamped report `report/YYYY-MM-DD/<UTC-timestamp>-<topic>-report.md` every run (no overwrite; 82 legacy flat files stay in `report/`); update `STATE.md` every run.
+- **Verification & versioning (`RULES.md §9–10`, `GLOBAL-RULES.md`)**: Bump `package.json` patch version for code/UI/config changes (docs/reports/offline scripts exempt). Run `typecheck`, `lint`, and `build`; create daily subfolder `mkdir -p report/$(date -u +%Y-%m-%d)` and save a new sequenced report `report/YYYY-MM-DD/NNN-<topic>-report.md` with full UTC timestamp on line 1 every run (no overwrite/reuse; previously reorganized files stay unrenamed); update `STATE.md` every run.
 - **UI**: Tailwind CSS utilities, `lucide-react` icons, `motion/react` animations, `min-h-[44px]` touch targets and `text-base` inputs on mobile, max 4Hz UI updates from worker loops.
 
 ---

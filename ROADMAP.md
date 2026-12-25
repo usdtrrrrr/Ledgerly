@@ -27,7 +27,7 @@ against external address lists.
 ## Later: grow
 13. [L] Local CLI for Vanity and Wordlist (menu, standalone, doctor command).
 14. [M] Portfolio history and per-list analytics on existing snapshots.
-15. [M] Vanity pattern exclusion engine.
+15. [x] [M] Vanity pattern exclusion engine.
 
 ## Production gaps
 - Seeds and private keys are stored in plain text in MongoDB, and in Google

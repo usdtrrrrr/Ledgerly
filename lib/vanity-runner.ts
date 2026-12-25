@@ -14,6 +14,8 @@ import type { VanityPlanRunMode } from '@/lib/vanity-plan'
 import { verifySeedMatchWithViem } from '@/lib/vanity-seed-core'
 import { normalizeVanitySeedWordCount, type VanitySeedWordCount } from '@/lib/vanity-seed-words'
 import type { VanitySeedScanMode } from '@/lib/vanity-seed-worker'
+import { loadStoredVanityExclusions, safeCompileExclusions } from '@/lib/vanity-exclusion-digest'
+import type { VanityExclusionConfig } from '@/lib/vanity-exclusions'
 import type { VanityMatchEntry } from '@/lib/vanity-sync'
 
 export interface VanityRunnerProgressStats {
@@ -37,6 +39,7 @@ export interface StartVanityPoolOptions {
   maxAttemptsCap: number
   planRunMode?: VanityPlanRunMode
   dropFulfilledPatterns?: boolean
+  exclusions?: VanityExclusionConfig
   spawnWorker: () => Worker
   spawnSeedWorker: () => Worker
   runId: string
@@ -69,6 +72,8 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
     spawnWorker, spawnSeedWorker, runId, onProgress, onSample, onMatch, onStopped, onError,
   } = options
   const resolvedWordCount = normalizeVanitySeedWordCount(seedWordCount)
+  const resolvedExclusions = options.exclusions ?? loadStoredVanityExclusions()
+  const compiledExclusions = safeCompileExclusions(resolvedExclusions)
 
   const queueUnits: ActiveWorkerPattern[][] = []
   if (planRunMode === 'one-by-one' && patterns.length > 1) {
@@ -111,6 +116,7 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
       maxRunSeconds: maxRunMinutes * 60,
       maxAttempts: maxAttemptsCap,
       dropFulfilledPatterns: !isOneByOne && dropFulfilledPatterns,
+      exclusions: resolvedExclusions,
       spawnWorker: spawnSeedWorker,
       onProgress: (total, rate, elapsed, seedsRate, stats) =>
         onProgress(total, rate, elapsed, {
@@ -163,6 +169,7 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
     maxRunSeconds: maxRunMinutes * 60,
     maxAttempts: maxAttemptsCap,
     dropFulfilledPatterns: !isOneByOne && dropFulfilledPatterns,
+    exclusions: resolvedExclusions,
     spawnWorker,
     onProgress,
     onSample,
@@ -172,7 +179,7 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
       targetMeta?: { targetGroupId?: string; targetGroupLabel?: string; matchedRuleCount?: number; totalGroupRules?: number; targetQualified?: boolean; matchedLabels?: string[] }
     ) => {
       let verified: string
-      try { verified = verifyAndFormatMatch(privateKey, address, patterns) } catch { return }
+      try { verified = verifyAndFormatMatch(privateKey, address, patterns, compiledExclusions) } catch { return }
       const meta = resolveMatchedSourceMeta(patterns, matchedPatternIds)
       const resolvedLabels = targetMeta?.matchedLabels?.length
         ? targetMeta.matchedLabels
