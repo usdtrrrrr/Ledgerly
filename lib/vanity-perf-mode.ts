@@ -5,6 +5,7 @@ import {
   formatDurationSeconds,
 } from '@/lib/vanity-positions/feasibility'
 import type { FeasibilityResult } from '@/lib/vanity-positions/types'
+import { getDefaultWorkerCount, MAX_VANITY_WORKERS } from '@/lib/vanity'
 import type { CompiledVanityPattern, VanityPatternInput } from '@/lib/vanity-rules'
 
 export const PERFORMANCE_MODE_PATTERN_THRESHOLD = 100
@@ -141,4 +142,20 @@ export const resolvePhoneWorkerCap = (
     hardwareConcurrency: safeCores,
     note,
   }
+}
+
+export interface SessionVanityWorkerLimits extends PhoneWorkerCapResult {
+  defaultWorkerCount: number
+}
+
+export const getVanitySessionWorkerCap = (): SessionVanityWorkerLimits => {
+  if (typeof window === 'undefined') {
+    const ssr = resolvePhoneWorkerCap(false, 1024, MAX_VANITY_WORKERS, MAX_VANITY_WORKERS)
+    return { ...ssr, defaultWorkerCount: ssr.balancedDefault }
+  }
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4
+  const capRes = resolvePhoneWorkerCap(coarse, window.innerWidth, cores, MAX_VANITY_WORKERS)
+  const defaultWorkerCount = Math.max(1, Math.min(capRes.cap, getDefaultWorkerCount()))
+  return { ...capRes, defaultWorkerCount }
 }

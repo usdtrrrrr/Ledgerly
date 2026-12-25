@@ -7,21 +7,20 @@ import { ArrowLeft } from 'lucide-react'
 import { PartialKeyMultiPairPanel } from '@/components/vault/partial-key-multi-pair-panel'
 import { PartialKeyRecoveryPanel } from '@/components/vault/partial-key-recovery-panel'
 import { readStoredPref, VANITY_AUTO_SAVE_KEY } from '@/lib/autostart-manager'
-import { getDefaultWorkerBudget } from '@/lib/partial-key-recovery'
+import { getVanitySessionWorkerCap, type SessionVanityWorkerLimits } from '@/lib/vanity-perf-mode'
 
 export const PartialKeyRecoveryRouteClient = (): React.ReactElement => {
-  const [hwConcurrency, setHwConcurrency] = useState<number | undefined>(undefined)
+  const [sessionCap, setSessionCap] = useState<SessionVanityWorkerLimits>(() => getVanitySessionWorkerCap())
   const [autoSaveMatches, setAutoSaveMatches] = useState<boolean>(false)
 
   useEffect(() => {
-    const detected = typeof navigator !== 'undefined' && Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0
-      ? Math.floor(navigator.hardwareConcurrency)
-      : 2
-    setHwConcurrency(detected)
+    const syncCap = (): void => { setSessionCap(getVanitySessionWorkerCap()) }
+    syncCap()
     setAutoSaveMatches(readStoredPref(VANITY_AUTO_SAVE_KEY, false))
+    window.addEventListener('resize', syncCap)
+    return () => window.removeEventListener('resize', syncCap)
   }, [])
 
-  const workerBudget = getDefaultWorkerBudget(hwConcurrency)
   const getLiveAutoSaveToggle = (): boolean => readStoredPref(VANITY_AUTO_SAVE_KEY, false)
 
   return (
@@ -43,12 +42,13 @@ export const PartialKeyRecoveryRouteClient = (): React.ReactElement => {
       </div>
 
       <PartialKeyRecoveryPanel
-        defaultWorkerCount={workerBudget}
+        defaultWorkerCount={sessionCap.defaultWorkerCount}
+        maxWorkerCount={sessionCap.cap}
         autoSaveMatches={autoSaveMatches}
         getLiveAutoSaveToggle={getLiveAutoSaveToggle}
       />
 
-      <PartialKeyMultiPairPanel hardwareConcurrency={hwConcurrency} />
+      <PartialKeyMultiPairPanel />
     </div>
   )
 }

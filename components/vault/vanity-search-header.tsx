@@ -11,7 +11,7 @@ import { getFailedSheetActivityCount, getSheetActivityLog, subscribeSheetActivit
 import type { BulkSaveProgress } from '@/lib/storage-backend'
 import { readSaveResultsToSheet, subscribeSaveResultsToSheet } from '@/lib/storage-backend/routing'
 import { MAX_VANITY_WORKERS, MIN_VANITY_WORKERS } from '@/lib/vanity'
-import { resolvePhoneWorkerCap, type PhoneWorkerCapResult } from '@/lib/vanity-perf-mode'
+import { getVanitySessionWorkerCap, type SessionVanityWorkerLimits } from '@/lib/vanity-perf-mode'
 import type { VanitySyncStatus } from '@/lib/vanity-presets'
 
 export interface VanitySearchHeaderProps {
@@ -39,7 +39,7 @@ export const VanitySearchHeader = ({
   const [sheetTotalCalls, setSheetTotalCalls] = useState<number>(0)
   const [storageOpen, setStorageOpen] = useState<boolean>(false)
   const [gearOpen, setGearOpen] = useState<boolean>(false)
-  const [phoneCap, setPhoneCap] = useState<PhoneWorkerCapResult>(() => resolvePhoneWorkerCap(false, 1024, MAX_VANITY_WORKERS, MAX_VANITY_WORKERS))
+  const [phoneCap, setPhoneCap] = useState<SessionVanityWorkerLimits>(() => getVanitySessionWorkerCap())
   const appliedPhoneInitRef = useRef<boolean>(false)
   const workerCountRef = useRef<number>(workerCount)
   const onChangeWorkerCountRef = useRef(onChangeWorkerCount)
@@ -51,9 +51,7 @@ export const VanitySearchHeader = ({
   useEffect(() => {
     if (typeof window === 'undefined') return
     const updatePhoneCap = (): void => {
-      const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
-      const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4
-      const nextCap = resolvePhoneWorkerCap(coarse, window.innerWidth, cores, MAX_VANITY_WORKERS)
+      const nextCap = getVanitySessionWorkerCap()
       setPhoneCap(nextCap)
       if (!appliedPhoneInitRef.current) {
         appliedPhoneInitRef.current = true

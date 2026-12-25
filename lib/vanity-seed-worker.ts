@@ -5,9 +5,15 @@ import {
   verifySeedMatchWithViem, type Bip44DerivationPath, type SeedDeriverState, type VanitySeedScanMode,
 } from '@/lib/vanity-seed-core'
 import { normalizeVanitySeedWordCount, VANITY_DEFAULT_SEED_WORD_COUNT, type VanitySeedWordCount } from '@/lib/vanity-seed-words'
-import { createPatternCounters, matchAddressAgainstRules, scoreCandidatePrefix } from '@/lib/vanity-matcher'
-import { safeCompileExclusions } from '@/lib/vanity-exclusion-digest'
-import { isAddressExcluded, type CompiledVanityExclusions, type VanityExclusionConfig } from '@/lib/vanity-exclusions'
+import { createPatternCounters, matchAddressAgainstRules } from '@/lib/vanity-matcher'
+import type { CompiledVanityExclusions, VanityExclusionConfig } from '@/lib/vanity-exclusions'
+import {
+  buildSeedCandidateSample,
+  buildTargetGroupMetaFields,
+  clonePatternStats,
+  compilePoolExclusions,
+  isVanityAddressExcluded,
+} from '@/lib/vanity-pool-helpers'
 import type { ActiveWorkerPattern, VanityCandidateSample, VanityPerPatternCounters } from '@/lib/vanity'
 
 export type { VanitySeedScanMode, VanitySeedWordCount }
@@ -69,7 +75,7 @@ const PROGRESS_INTERVAL_MS = 250
 let isRunning = false
 let runGenerationId = 0
 let activePatterns: ActiveWorkerPattern[] = []
-let activeExclusions: CompiledVanityExclusions = safeCompileExclusions(null)
+let activeExclusions: CompiledVanityExclusions = compilePoolExclusions(null)
 let scanMaxIndex = 0
 let activeWordCount: VanitySeedWordCount = VANITY_DEFAULT_SEED_WORD_COUNT
 let totalAttempts = 0
@@ -84,12 +90,6 @@ let state: SeedDeriverState | null = null
 
 const emit = (event: VanitySeedWorkerEvent): void => {
   globalThis.postMessage(event)
-}
-
-const cloneStats = (): VanityPerPatternCounters => {
-  const out: VanityPerPatternCounters = {}
-  for (const [k, v] of Object.entries(patternStats)) out[k] = { tested: v.tested, hits: v.hits }
-  return out
 }
 
 const runBatch = async (genId: number): Promise<void> => {
@@ -110,23 +110,10 @@ const runBatch = async (genId: number): Promise<void> => {
           totalAttempts += 1
           const acct = accounts[i]
           const body = acct.address.slice(2).toLowerCase()
-          if (activeExclusions.active && isAddressExcluded(body, activeExclusions)) continue
-          const score = scoreCandidatePrefix(body, activePatterns)
-          if (score.isNearMiss) nearMissCount += 1
-
-          const sampleCandidate: VanityCandidateSample = {
-            address: acct.address,
-            matchedPrefixLen: score.matchedPrefixLen,
-            targetLen: score.targetLen,
-            isNearMiss: score.isNearMiss,
-            highlightRange: score.highlightRange,
-            highlightRanges: score.highlightRanges,
-            ...(score.matchedPatternId ? { matchedPatternId: score.matchedPatternId } : {}),
-            ...(score.matchedPatternLabel ? { matchedPatternLabel: score.matchedPatternLabel } : {}),
-            ...(score.matchedPatternIndex !== undefined ? { matchedPatternIndex: score.matchedPatternIndex } : {}),
-            accountIndex: acct.index,
-            attempts: totalAttempts,
-          }
+          if (isVanityAddressExcluded(body, activeExclusions)) continue
+          const scored = buildSeedCandidateSample(acct.address, body, activePatterns, acct.index, totalAttempts)
+          if (scored.isNearMiss) nearMissCount += 1
+          const sampleCandidate = scored.sample
           if (!bestMatchOverall || sampleCandidate.matchedPrefixLen > bestMatchOverall.matchedPrefixLen) bestMatchOverall = sampleCandidate
           if (!batchSample || sampleCandidate.matchedPrefixLen >= batchSample.matchedPrefixLen) batchSample = sampleCandidate
 
@@ -143,12 +130,8 @@ const runBatch = async (genId: number): Promise<void> => {
               type: 'found', address: verified, mnemonic, seedWordCount: activeWordCount, derivationPath: acct.path, accountIndex: acct.index,
               matchedPattern: match.label, matchedPatternIds: match.matchedPatternIds, matchedLabels: match.matchedLabels, highlightRanges: match.highlightRanges,
               attempts: totalAttempts, seeds: totalSeeds, elapsedMs, nearMissCount, bestMatch: bestMatchOverall,
-              patternStats: cloneStats(), ...(match.customLabel ? { matchedLabel: match.customLabel } : {}),
-              ...(match.targetGroupId ? { targetGroupId: match.targetGroupId } : {}),
-              ...(match.targetGroupLabel ? { targetGroupLabel: match.targetGroupLabel } : {}),
-              ...(match.matchedRuleCount !== undefined ? { matchedRuleCount: match.matchedRuleCount } : {}),
-              ...(match.totalGroupRules !== undefined ? { totalGroupRules: match.totalGroupRules } : {}),
-              ...(match.targetQualified !== undefined ? { targetQualified: match.targetQualified } : {}),
+              patternStats: clonePatternStats(patternStats), ...(match.customLabel ? { matchedLabel: match.customLabel } : {}),
+              ...buildTargetGroupMetaFields(match),
             })
           }
         }
@@ -163,14 +146,14 @@ const runBatch = async (genId: number): Promise<void> => {
         lastSampleReportMs = now
         emit({
           type: 'sample', sample: batchSample, workerAttemptsPerSec: attemptsPerSecond, workerSeedsPerSec: seedsPerSecond,
-          nearMissCount, bestMatch: bestMatchOverall, patternStats: cloneStats(),
+          nearMissCount, bestMatch: bestMatchOverall, patternStats: clonePatternStats(patternStats),
         })
       }
       if (now - lastProgressReportMs >= PROGRESS_INTERVAL_MS) {
         lastProgressReportMs = now
         emit({
           type: 'progress', attempts: totalAttempts, attemptsPerSecond, seeds: totalSeeds, seedsPerSecond,
-          elapsedMs, nearMissCount, bestMatch: bestMatchOverall, patternStats: cloneStats(),
+          elapsedMs, nearMissCount, bestMatch: bestMatchOverall, patternStats: clonePatternStats(patternStats),
         })
       }
     } catch (err: unknown) {
@@ -185,14 +168,14 @@ const runBatch = async (genId: number): Promise<void> => {
 globalThis.onmessage = (e: MessageEvent<VanitySeedWorkerCommand>): void => {
   const cmd = e.data
   if (cmd.type === 'update-patterns') { activePatterns = cmd.patterns; return }
-  if (cmd.type === 'update-exclusions') { activeExclusions = safeCompileExclusions(cmd.exclusions); return }
+  if (cmd.type === 'update-exclusions') { activeExclusions = compilePoolExclusions(cmd.exclusions); return }
   if (cmd.type === 'stop') {
     isRunning = false; runGenerationId += 1; state = null
     emit({ type: 'stopped', attempts: totalAttempts, seeds: totalSeeds, elapsedMs: startTimeMs ? Math.round(performance.now() - startTimeMs) : 0 })
     return
   }
   if (cmd.type === 'start') {
-    runGenerationId += 1; activePatterns = cmd.patterns; activeExclusions = safeCompileExclusions(cmd.exclusions); scanMaxIndex = getMaxIndexForScanMode(cmd.scanMode)
+    runGenerationId += 1; activePatterns = cmd.patterns; activeExclusions = compilePoolExclusions(cmd.exclusions); scanMaxIndex = getMaxIndexForScanMode(cmd.scanMode)
     activeWordCount = normalizeVanitySeedWordCount(cmd.wordCount)
     totalAttempts = 0; totalSeeds = 0; nearMissCount = 0; bestMatchOverall = null; patternStats = createPatternCounters(cmd.patterns)
     startTimeMs = performance.now(); lastSampleReportMs = 0; lastProgressReportMs = startTimeMs; state = createSeedDeriverState(); isRunning = true

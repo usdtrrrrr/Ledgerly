@@ -1,4 +1,5 @@
 // lib/partial-key-recovery/multi-job-types.ts — Shared types and shard/checkpoint helpers for multi-job recovery coordination
+import { getVanitySessionWorkerCap } from '@/lib/vanity-perf-mode'
 import type { RecoveryBlockClient } from './block-sync'
 import { createRecoveryCursor } from './cursor'
 import type { RecoveryEngineMode, ShardRangeCheckpoint } from './history-types'
@@ -59,8 +60,21 @@ export interface MultiJobCoordinatorOptions {
 }
 
 export const getDefaultWorkerBudget = (hardwareConcurrency?: number): number => {
-  const detected = hardwareConcurrency ?? (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2)
-  return Math.max(1, Math.floor((Number.isFinite(detected) && detected > 0 ? detected : 2) - 1))
+  if (hardwareConcurrency === undefined) {
+    return getVanitySessionWorkerCap().cap
+  }
+  return Math.max(1, Math.floor((Number.isFinite(hardwareConcurrency) && hardwareConcurrency > 0 ? hardwareConcurrency : 2) - 1))
+}
+
+export const resolveSingleRunWorkerLimits = (
+  syncedWorkerCount: number,
+  maxWorkerCount?: number,
+): { maxWorkers: number; syncedWorkersCount: number } => {
+  const rawDef = Math.max(1, Math.floor(syncedWorkerCount || 1))
+  const maxWorkers = maxWorkerCount !== undefined
+    ? Math.max(1, Math.min(16, Math.floor(maxWorkerCount || 1)))
+    : Math.max(rawDef, getVanitySessionWorkerCap().cap)
+  return { maxWorkers, syncedWorkersCount: Math.min(maxWorkers, rawDef) }
 }
 
 export const clampWorkerCount = (requested: number | undefined, hardwareConcurrency?: number): number => {

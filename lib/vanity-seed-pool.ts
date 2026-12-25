@@ -5,8 +5,16 @@ import { getAddressesPerSeedForScanMode, type Bip44DerivationPath } from '@/lib/
 import { normalizeVanitySeedWordCount, type VanitySeedWordCount } from '@/lib/vanity-seed-words'
 import type { VanitySeedScanMode, VanitySeedWorkerCommand, VanitySeedWorkerEvent } from '@/lib/vanity-seed-worker'
 import type { VanityStopReason } from '@/lib/vanity-rules'
-import { safeCompileExclusions } from '@/lib/vanity-exclusion-digest'
-import { isAddressExcluded, type VanityExclusionConfig } from '@/lib/vanity-exclusions'
+import type { VanityExclusionConfig } from '@/lib/vanity-exclusions'
+import {
+  broadcastPatternUpdate,
+  buildTargetGroupMetaFields,
+  compilePoolExclusions,
+  isVanityAddressExcluded,
+  maybeEmitThrottledSample,
+  mergeWorkerPatternStats,
+  pickBestVanitySample,
+} from '@/lib/vanity-pool-helpers'
 import {
   areAllPoolTargetsSatisfied, createTargetPoolTrackerState, filterRemainingPoolPatterns, recordQualifiedPoolMatch,
 } from '@/lib/vanity-target-pool'
@@ -40,7 +48,7 @@ export interface VanitySeedWorkerPoolHandle {
 export const createVanitySeedWorkerPool = (options: CreateVanitySeedWorkerPoolOptions): VanitySeedWorkerPoolHandle => {
   const { patterns, workerCount, scanMode, targetMatches, maxRunSeconds, maxAttempts, dropFulfilledPatterns, exclusions, spawnWorker, onProgress, onSample, onFound, onStopped, onError } = options
   const resolvedWordCount = normalizeVanitySeedWordCount(options.wordCount)
-  const compiledExclusions = safeCompileExclusions(exclusions)
+  const compiledExclusions = compilePoolExclusions(exclusions)
 
   const count = Math.max(1, workerCount)
   let activePatterns: ActiveWorkerPattern[] = [...patterns]
@@ -61,16 +69,11 @@ export const createVanitySeedWorkerPool = (options: CreateVanitySeedWorkerPoolOp
   let maxTimeTimer: ReturnType<typeof setTimeout> | null = null
 
   const updatePatterns = (nextPatterns: ActiveWorkerPattern[]): void => {
-    activePatterns = [...nextPatterns]
-    for (const p of nextPatterns) allKnownPatterns.set(p.id, p)
-    const cmd: VanitySeedWorkerCommand = { type: 'update-patterns', patterns: activePatterns }
-    for (const w of workers) w.postMessage(cmd)
+    activePatterns = broadcastPatternUpdate(workers, allKnownPatterns, nextPatterns)
   }
 
   const updateBestMatch = (candidate: VanityCandidateSample | null | undefined): void => {
-    if (candidate && (!globalBestMatch || candidate.matchedPrefixLen > globalBestMatch.matchedPrefixLen)) {
-      globalBestMatch = { ...candidate }
-    }
+    globalBestMatch = pickBestVanitySample(globalBestMatch, candidate)
   }
 
   const getStatsSnapshot = (): VanitySeedPoolStatsSnapshot => {
@@ -79,19 +82,11 @@ export const createVanitySeedWorkerPool = (options: CreateVanitySeedWorkerPoolOp
     const elapsedMs = Math.max(1, Math.round(performance.now() - startTimeMs))
     const totalSpeed = speedByWorker.reduce((s, n) => s + n, 0) || Math.round((totalAttempts / elapsedMs) * 1000)
     const totalSeedsSpeed = seedSpeedByWorker.reduce((s, n) => s + n, 0) || Math.round((totalSeeds / elapsedMs) * 1000)
-    const mergedPatternStats: VanityPerPatternCounters = {}
-    for (const patId of allKnownPatterns.keys()) mergedPatternStats[patId] = { tested: 0, hits: 0 }
-    for (const wStats of patternStatsByWorker) {
-      for (const [patId, entry] of Object.entries(wStats)) {
-        if (!mergedPatternStats[patId]) mergedPatternStats[patId] = { tested: 0, hits: 0 }
-        mergedPatternStats[patId].tested += entry.tested
-        mergedPatternStats[patId].hits += entry.hits
-      }
-    }
     return {
       totalAttempts, totalSpeed, totalSeeds, totalSeedsSpeed,
       perWorkerAttempts: [...attemptsByWorker], perWorkerSpeeds: [...speedByWorker], perWorkerSeedSpeeds: [...seedSpeedByWorker],
-      perPatternStats: mergedPatternStats, totalNearMisses: nearMissByWorker.reduce((s, n) => s + n, 0),
+      perPatternStats: mergeWorkerPatternStats(allKnownPatterns.keys(), patternStatsByWorker),
+      totalNearMisses: nearMissByWorker.reduce((s, n) => s + n, 0),
       bestMatch: globalBestMatch ? { ...globalBestMatch } : null, elapsedMs,
     }
   }
@@ -131,16 +126,13 @@ export const createVanitySeedWorkerPool = (options: CreateVanitySeedWorkerPoolOp
         speedByWorker[idx] = ev.workerAttemptsPerSec; seedSpeedByWorker[idx] = ev.workerSeedsPerSec
         nearMissByWorker[idx] = ev.nearMissCount; patternStatsByWorker[idx] = ev.patternStats
         updateBestMatch(ev.bestMatch)
-        const now = performance.now()
-        if (now - lastSampleByWorker[idx] >= POOL_SAMPLE_INTERVAL_MS) {
-          lastSampleByWorker[idx] = now
-          const snap = getStatsSnapshot()
-          onSample?.(ev.sample, ev.workerAttemptsPerSec, snap, idx)
-        }
+        maybeEmitThrottledSample(lastSampleByWorker, idx, POOL_SAMPLE_INTERVAL_MS, () => {
+          onSample?.(ev.sample, ev.workerAttemptsPerSec, getStatsSnapshot(), idx)
+        })
         return
       }
       if (ev.type === 'found') {
-        if (compiledExclusions.active && isAddressExcluded(ev.address, compiledExclusions)) return
+        if (isVanityAddressExcluded(ev.address, compiledExclusions)) return
         attemptsByWorker[idx] = ev.attempts; seedsByWorker[idx] = ev.seeds
         nearMissByWorker[idx] = ev.nearMissCount; patternStatsByWorker[idx] = ev.patternStats
         updateBestMatch(ev.bestMatch)
@@ -157,21 +149,11 @@ export const createVanitySeedWorkerPool = (options: CreateVanitySeedWorkerPoolOp
           matchedPattern: ev.matchedPattern, matchedLabel: ev.matchedLabel, matchedPatternIds: ev.matchedPatternIds,
           ...(ev.matchedLabels ? { matchedLabels: ev.matchedLabels } : {}),
           highlightRanges: ev.highlightRanges, attempts: ev.attempts, elapsedMs: ev.elapsedMs,
-          ...(ev.targetGroupId ? { targetGroupId: ev.targetGroupId } : {}),
-          ...(ev.targetGroupLabel ? { targetGroupLabel: ev.targetGroupLabel } : {}),
-          ...(ev.matchedRuleCount !== undefined ? { matchedRuleCount: ev.matchedRuleCount } : {}),
-          ...(ev.totalGroupRules !== undefined ? { totalGroupRules: ev.totalGroupRules } : {}),
-          ...(ev.targetQualified !== undefined ? { targetQualified: ev.targetQualified } : {}),
+          ...buildTargetGroupMetaFields(ev),
         })
         if (
           dropFulfilledPatterns &&
-          areAllPoolTargetsSatisfied({
-            allPatterns: allKnownPatterns.values(),
-            state: targetTracker,
-            dropFulfilledPatterns: true,
-            seenAddressCount: matchCount,
-            maxMatches: targetMatches,
-          })
+          areAllPoolTargetsSatisfied({ allPatterns: allKnownPatterns.values(), state: targetTracker, dropFulfilledPatterns: true, seenAddressCount: matchCount, maxMatches: targetMatches })
         ) {
           stopAll('Target matches reached'); return
         }

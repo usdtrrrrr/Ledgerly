@@ -14,7 +14,13 @@ import type { VanityPlanRunMode } from '@/lib/vanity-plan'
 import { verifySeedMatchWithViem } from '@/lib/vanity-seed-core'
 import { normalizeVanitySeedWordCount, type VanitySeedWordCount } from '@/lib/vanity-seed-words'
 import type { VanitySeedScanMode } from '@/lib/vanity-seed-worker'
-import { loadStoredVanityExclusions, safeCompileExclusions } from '@/lib/vanity-exclusion-digest'
+import {
+  buildOneByOneQueueUnits,
+  buildTargetGroupMetaFields,
+  resolveMatchedLabels,
+  resolveMatchedSourceMeta,
+  resolvePoolExclusions,
+} from '@/lib/vanity-pool-helpers'
 import type { VanityExclusionConfig } from '@/lib/vanity-exclusions'
 import type { VanityMatchEntry } from '@/lib/vanity-sync'
 
@@ -50,21 +56,6 @@ export interface StartVanityPoolOptions {
   onError: (message: string) => void
 }
 
-const resolveMatchedSourceMeta = (
-  patterns: readonly CompiledVanityPattern[],
-  matchedPatternIds?: readonly string[],
-): { sourceAddress?: string; patternKind?: string; batchTag?: string } => {
-  const matched = matchedPatternIds?.length
-    ? patterns.find((p) => matchedPatternIds.includes(p.id))
-    : patterns[0]
-  if (!matched) return {}
-  return {
-    ...(matched.sourceAddress ? { sourceAddress: matched.sourceAddress } : {}),
-    ...(matched.patternKind ? { patternKind: matched.patternKind } : { patternKind: matched.mode }),
-    ...(matched.batchTag ? { batchTag: matched.batchTag } : {}),
-  }
-}
-
 export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => void } => {
   const {
     generationMode, seedScanMode, seedWordCount, patterns, workerCount, stopMode, targetMatches, targetSeconds,
@@ -72,19 +63,8 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
     spawnWorker, spawnSeedWorker, runId, onProgress, onSample, onMatch, onStopped, onError,
   } = options
   const resolvedWordCount = normalizeVanitySeedWordCount(seedWordCount)
-  const resolvedExclusions = options.exclusions ?? loadStoredVanityExclusions()
-  const compiledExclusions = safeCompileExclusions(resolvedExclusions)
-
-  const queueUnits: ActiveWorkerPattern[][] = []
-  if (planRunMode === 'one-by-one' && patterns.length > 1) {
-    const seenUnits = new Set<string>()
-    for (const p of [...patterns].sort((a, b) => a.oddsOneIn - b.oddsOneIn)) {
-      const uKey = p.targetGroupId ? `grp:${p.targetGroupId}` : `pat:${p.id}`
-      if (seenUnits.has(uKey)) continue
-      seenUnits.add(uKey)
-      queueUnits.push(p.targetGroupId ? patterns.filter((x) => x.targetGroupId === p.targetGroupId) : [p])
-    }
-  }
+  const { config: resolvedExclusions, compiled: compiledExclusions } = resolvePoolExclusions(options.exclusions)
+  const queueUnits = buildOneByOneQueueUnits(patterns, planRunMode)
   const isOneByOne = planRunMode === 'one-by-one' && queueUnits.length > 1
   let queueIndex = 0
   let currentPatternHits = 0
@@ -132,9 +112,7 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
         let verified: string
         try { verified = verifySeedMatchWithViem(hit.mnemonic, hit.derivationPath, hit.address) } catch { return }
         const meta = resolveMatchedSourceMeta(patterns, hit.matchedPatternIds)
-        const matchedLabels = hit.matchedLabels?.length
-          ? hit.matchedLabels
-          : hit.matchedPatternIds.map((id) => patterns.find((p) => p.id === id)?.label ?? id)
+        const matchedLabels = resolveMatchedLabels(patterns, hit.matchedLabels, hit.matchedPatternIds)
         const entry: VanityMatchEntry = {
           id: `match-${Date.now()}-${hit.attempts}`, address: verified, matchedPattern: hit.matchedPattern,
           ...(hit.matchedLabel ? { matchedLabel: hit.matchedLabel } : {}),
@@ -144,11 +122,7 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
           attempts: hit.attempts, elapsedMs: hit.elapsedMs, runId, secretType: 'seed',
           wordCount: hit.seedWordCount ?? resolvedWordCount,
           seedPhrase: hit.mnemonic, derivationPath: hit.derivationPath, accountIndex: hit.accountIndex, ...meta,
-          ...(hit.targetGroupId ? { targetGroupId: hit.targetGroupId } : {}),
-          ...(hit.targetGroupLabel ? { targetGroupLabel: hit.targetGroupLabel } : {}),
-          ...(hit.matchedRuleCount !== undefined ? { matchedRuleCount: hit.matchedRuleCount } : {}),
-          ...(hit.totalGroupRules !== undefined ? { totalGroupRules: hit.totalGroupRules } : {}),
-          ...(hit.targetQualified !== undefined ? { targetQualified: hit.targetQualified } : {}),
+          ...buildTargetGroupMetaFields(hit),
         }
         onMatch(entry)
         advanceOneByOneIfSatisfied(hit.targetQualified)
@@ -181,20 +155,14 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
       let verified: string
       try { verified = verifyAndFormatMatch(privateKey, address, patterns, compiledExclusions) } catch { return }
       const meta = resolveMatchedSourceMeta(patterns, matchedPatternIds)
-      const resolvedLabels = targetMeta?.matchedLabels?.length
-        ? targetMeta.matchedLabels
-        : (matchedPatternIds ?? []).map((id) => patterns.find((p) => p.id === id)?.label ?? id)
+      const resolvedLabels = resolveMatchedLabels(patterns, targetMeta?.matchedLabels, matchedPatternIds)
       const entry: VanityMatchEntry = {
         id: `match-${Date.now()}-${attempts}`, address: verified, privateKey, matchedPattern,
         ...(matchedLabel ? { matchedLabel } : {}),
         ...(matchedPatternIds && matchedPatternIds.length > 0 ? { matchedPatternIds } : {}),
         ...(resolvedLabels.length > 0 ? { matchedLabels: resolvedLabels } : {}),
         highlightRanges, attempts, elapsedMs: elapsed, runId, secretType: 'key', ...meta,
-        ...(targetMeta?.targetGroupId ? { targetGroupId: targetMeta.targetGroupId } : {}),
-        ...(targetMeta?.targetGroupLabel ? { targetGroupLabel: targetMeta.targetGroupLabel } : {}),
-        ...(targetMeta?.matchedRuleCount !== undefined ? { matchedRuleCount: targetMeta.matchedRuleCount } : {}),
-        ...(targetMeta?.totalGroupRules !== undefined ? { totalGroupRules: targetMeta.totalGroupRules } : {}),
-        ...(targetMeta?.targetQualified !== undefined ? { targetQualified: targetMeta.targetQualified } : {}),
+        ...buildTargetGroupMetaFields(targetMeta),
       }
       onMatch(entry)
       advanceOneByOneIfSatisfied(targetMeta?.targetQualified)

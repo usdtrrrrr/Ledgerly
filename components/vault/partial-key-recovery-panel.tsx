@@ -18,18 +18,21 @@ import { usePartialKeyRecovery } from '@/components/vault/use-partial-key-recove
 
 export interface PartialKeyRecoveryPanelProps {
   readonly defaultWorkerCount?: number
+  readonly maxWorkerCount?: number
   readonly autoSaveMatches?: boolean
   readonly getLiveAutoSaveToggle?: () => boolean
 }
 
 export const PartialKeyRecoveryPanel = ({
   defaultWorkerCount = 4,
+  maxWorkerCount,
   autoSaveMatches = false,
   getLiveAutoSaveToggle = () => false,
 }: PartialKeyRecoveryPanelProps): React.ReactElement => {
   const [subView, setSubView] = useState<'recovery' | 'dlp-lab'>('recovery')
   const rec = usePartialKeyRecovery({
     syncedWorkerCount: defaultWorkerCount,
+    maxWorkerCount,
     autoSaveMatches,
     getLiveAutoSaveToggle,
   })

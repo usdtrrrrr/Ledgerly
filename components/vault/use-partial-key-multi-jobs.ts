@@ -10,6 +10,7 @@ import {
   type MultiJobMatch, type MultiJobState, type RecoveryHistoryRecord, type ShardRangeCheckpoint,
 } from '@/lib/partial-key-recovery'
 import { nowVietnamIsoString } from '@/lib/time-vn'
+import { getVanitySessionWorkerCap } from '@/lib/vanity-perf-mode'
 import { useWalletStore } from '@/store/wallets'
 
 export interface MultiPairDraft {
@@ -31,12 +32,13 @@ const renumberPairs = (list: readonly MultiPairDraft[]): MultiPairDraft[] =>
   list.map((p, idx) => ({ ...p, label: `Pair #${idx + 1}` }))
 
 export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
-  const [detectedBudget, setDetectedBudget] = useState<number>(() => getDefaultWorkerBudget(hardwareConcurrency))
-  const budget = hardwareConcurrency !== undefined ? getDefaultWorkerBudget(hardwareConcurrency) : detectedBudget
+  const [sessionCap, setSessionCap] = useState(() => getVanitySessionWorkerCap())
+  const budget = hardwareConcurrency !== undefined ? getDefaultWorkerBudget(hardwareConcurrency) : sessionCap.cap
+  const defaultWc = hardwareConcurrency !== undefined ? budget : Math.min(budget, sessionCap.defaultWorkerCount)
   const wallets = useWalletStore((s) => s.wallets)
   const ownEvmAddresses = useMemo(() => wallets.filter((w) => w.address.startsWith('0x')).map((w) => w.address.toLowerCase()), [wallets])
   const [pairs, setPairs] = useState<MultiPairDraft[]>([
-    { id: 'pkr-pair-initial-1', label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: budget, templateSynced: null },
+    { id: 'pkr-pair-initial-1', label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: defaultWc, templateSynced: null },
   ])
   const [jobStates, setJobStates] = useState<Record<string, MultiJobState>>({})
   const [savedCheckpoints, setSavedCheckpoints] = useState<Record<string, MultiJobCheckpoint>>({})
@@ -44,12 +46,22 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
   const [notice, setNotice] = useState<string | null>(null)
   const coordinatorsRef = useRef<Map<string, ReturnType<typeof createMultiJobCoordinator>>>(new Map())
   const masterRef = useRef<ReturnType<typeof createMultiJobCoordinator> | null>(null)
+  const editedWcIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     if (hardwareConcurrency !== undefined) return
-    const next = getDefaultWorkerBudget()
-    setDetectedBudget(next)
-    setPairs((prev) => prev.map((p) => (p.workerCount === 1 && next > 1 ? { ...p, workerCount: next } : p)))
+    const syncCap = (): void => {
+      const next = getVanitySessionWorkerCap()
+      setSessionCap(next)
+      setPairs((prev) => prev.map((p) => {
+        const target = editedWcIdsRef.current.has(p.id) ? p.workerCount : next.defaultWorkerCount
+        const clamped = clampWc(target, next.cap)
+        return clamped === p.workerCount ? p : { ...p, workerCount: clamped }
+      }))
+    }
+    syncCap()
+    window.addEventListener('resize', syncCap)
+    return () => window.removeEventListener('resize', syncCap)
   }, [hardwareConcurrency])
 
   const stopAll = useCallback((): void => {
@@ -98,7 +110,7 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
     const lastSavedAt = new Map<string, number>()
     const coord = createMultiJobCoordinator({
       jobs: subset.map(toDefinition),
-      hardwareConcurrency: budget + 1,
+      ...(hardwareConcurrency !== undefined ? { hardwareConcurrency } : {}),
       blockClientFactory: (job, total) => createRecoveryBlockClient({ runId: job.id, totalCombinations: total }) ?? null,
       onUpdate: (states) => {
         setJobStates((prev) => {
@@ -131,10 +143,11 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
   const addPair = (): void => {
     setPairs((prev) => renumberPairs([
       ...prev,
-      { id: makePairId(), label: '', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: budget, templateSynced: null },
+      { id: makePairId(), label: '', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: defaultWc, templateSynced: null },
     ]))
   }
   const updatePair = (id: string, patch: PairPatch): void => {
+    if (patch.workerCount !== undefined) editedWcIdsRef.current.add(id)
     const resetsShards = 'template' in patch || 'target' in patch || 'granularity' in patch
     setPairs((prev) => prev.map((p) => (
       p.id === id
@@ -147,6 +160,7 @@ export const usePartialKeyMultiJobs = (hardwareConcurrency?: number) => {
     )))
   }
   const removePair = (id: string): void => {
+    editedWcIdsRef.current.delete(id)
     masterRef.current?.stopJob(id)
     coordinatorsRef.current.get(id)?.stopJob(id)
     coordinatorsRef.current.delete(id)

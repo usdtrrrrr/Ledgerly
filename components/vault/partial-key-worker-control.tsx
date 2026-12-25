@@ -1,4 +1,4 @@
-// components/vault/partial-key-worker-control.tsx — Reusable worker-count control clamped to [1, hardwareConcurrency - 1]
+// components/vault/partial-key-worker-control.tsx — Reusable worker-count control clamped to [1, max] session limit
 'use client'
 
 import React from 'react'
