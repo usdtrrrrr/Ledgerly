@@ -53,6 +53,7 @@ export const createRecoveryBlockClient = (
     try {
       const res = await fetchFn(endpoint, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })

@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-26T05-35-54Z` (app version `0.1.49` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-26T06-37-13Z` (app version `0.1.50` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -11,18 +11,18 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 
 | Path | Files | Responsibility |
 | --- | ---: | --- |
-| `app/` | 51 | Next.js App Router pages, root layout, global CSS, `not-found.tsx`, and 35 `route.ts` API endpoints |
+| `app/` | 52 | Next.js App Router pages, root layout, global CSS, `not-found.tsx`, and 36 `route.ts` API endpoints |
 | `components/layout/` | 6 | Sticky responsive `Header`, `MobileBottomNav`, `CommandPalette`, gas/tasks chips, `HeaderVersionPopover` |
 | `components/markets/` | 14 | Markets hub tabs (overview, candlestick chart, backtest, analysis, confluence, macro, orderbook, watchlist, alerts, AI box) |
 | `components/ui/` | 6 | Low-level primitives (`button`, `eip8117-address`, `number-stepper-input`, `portal-address-menu`, `sortable-table`, `url-state-bar`) |
-| `components/vault/` | 217 | Flat feature UI and hooks for wallets, activity, balances, safe wallet, wordlist, vanity, PKR hooks (`use-partial-key-*`, `use-tx-public-key-resolver`), DLP lab, sheets, settings, login |
-| `components/vault/partial-key-recovery/` | 27 | Moved Partial Key Recovery & BIP-39 recovery UI components (`partial-key-*.tsx`, `recovery-*.tsx`, incl. `partial-key-pair-template-section.tsx`; 244 total files under `components/vault/`) |
+| `components/vault/` | 218 | Flat feature UI and hooks for wallets, activity, balances, safe wallet, wordlist, vanity (`vanity-progress-banner.tsx`, `vanity-exclusions-panel.tsx`), PKR hooks (`use-partial-key-*`, `use-tx-public-key-resolver`), DLP lab, sheets, settings, login |
+| `components/vault/partial-key-recovery/` | 27 | Moved Partial Key Recovery & BIP-39 recovery UI components (`partial-key-*.tsx`, `recovery-*.tsx`, incl. `partial-key-pair-template-section.tsx`; 245 total files under `components/vault/`) |
 | `hooks/` | 9 | Shared React hooks (`use-mobile`, `use-mobile-layer`, `use-idle-lock`, `use-update-detection`, `use-vanity-draft`, `use-pickable-wallets`, `use-address-trait-context`, `use-base58-working-state`, `use-run-results-sheet-loader`) |
 | `store/` | 4 | Zustand stores (`wallets.ts`, `background-tasks.ts`, `wordlist-save.ts`, `partial-key-coordinator.ts`) |
 | `types/` | 4 | Shared TypeScript interfaces (`wallet.ts`, `wallet-lists.ts`, `wallet-store.ts`, `vault.ts`) |
-| `lib/` | 336 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
+| `lib/` | 338 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
 | `docs/` | 1 | Self-hosting guide (`docs/SETUP.md`) |
-| `scripts/` | 126 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
+| `scripts/` | 127 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
 | `report/` | `YYYY-MM-DD/` | Append-only run reports organized by UTC date (`report/YYYY-MM-DD/NNN-<topic>-report.md` for new runs; previously reorganized legacy timestamped files kept unrenamed) |
 | `public/` | 10 | Static image assets under `public/assets/aistudio/` |
 | Root files | 16 | `GLOBAL-RULES.md`, `RULES.md`, `README.md`, `package.json`, `bun.lock`, `next.config.ts`, `middleware.ts`, `tsconfig.json`, `eslint.config.mjs`, `.eslintrc.json`, `postcss.config.mjs`, `netlify.toml`, `metadata.json`, `.env.example`, `.gitignore`, `next-env.d.ts` |
@@ -35,7 +35,7 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/address-traits/` | 9 | Address trait detection, cohort stats, drift detection, ranking, speed store |
 | `lib/auth/` | 5 | Cookie SameSite/Secure/CSRF policy, password hashing, redirect sanitization, session store, `authenticateSecretRoute` + rate limiter |
 | `lib/chains/` | 10 | Multi-chain registry (EVM, BTC/UTXO, Solana, Sui, Aptos, TON, Tron, Cosmos, XRP, Ed25519) and compatibility |
-| `lib/db/` | 10 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `recovery-templates-db`, `recovery-blocks-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
+| `lib/db/` | 11 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `recovery-templates-db`, `recovery-blocks-db`, `vanity-progress-log-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
 | `lib/dlp-lab/` | 2 | Finite-field toy-curve arithmetic and live DLP algorithm race (Linear, BSGS, Kangaroo, Pollard's Rho, Pohlig-Hellman) |
 | `lib/guards/` | 8 | Blocklist, entropy tier-1 checks, key/seed/vanity/custom-pool validation guards |
 | `lib/partial-key-recovery/` | 45 | Subfolder layout (`engines/{linear,bsgs,kangaroo}`, `history`, `multi-job`, `sync`) with per-domain barrel `index.ts` files: key template parser, combinadics enumerator, wrap-around sharding (`sharding.ts`, `cursor.ts`, `engines/linear/step-logical.ts`), optional `maxRepeat` filter (`repeat-filter.ts`), batched-affine linear worker (reusing Vanity's pipeline), deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, unified multi-job coordinator, Pair #1 live handlers (`pair1-handlers.ts`), hook launch/resume wiring helpers, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync (`history-session.ts`), server template sync (`recovery-templates`), dynamic `2^22`-key block claiming (`block-sync`), full-address target diff formatter |
@@ -74,7 +74,7 @@ Root `lib/` modules cover crypto/derivation (`bip39.ts`, `derive.ts`, `derive-ve
 
 Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically), `/approvals`, and `/send` redirect to `/wallets`. Global request protection runs through `middleware.ts` (allows `/api/auth*` and `/login`, verifies `ledgerly_session`, strips secret query params, redeems `?token=`).
 
-### API Routes (35 `route.ts` endpoints)
+### API Routes (36 `route.ts` endpoints)
 
 | Endpoint | File | Purpose |
 | --- | --- | --- |
@@ -107,6 +107,7 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 | `/api/market/klines` | `app/api/market/klines/route.ts` | Historical candlestick klines (`200`, `1000`, `full`) |
 | `/api/market/macro` | `app/api/market/macro/route.ts` | FRED macro series (`FEDFUNDS`, `DFF`) and BTC return correlations |
 | `/api/vanity/presets` | `app/api/vanity/presets/route.ts` | Vanity pattern presets CRUD (stable session `userId` scope) |
+| `/api/vanity/progress` | `app/api/vanity/progress/route.ts` | Cumulative Vanity session/all-time key count log (`vanity_progress_log`, zero block locks/claims) |
 | `/api/vanity/runs` | `app/api/vanity/runs/route.ts` | Vanity run metadata history CRUD |
 | `/api/vanity/matches` | `app/api/vanity/matches/route.ts` | Vanity match metadata bulk upsert (delegates to `upsertVanityMatchMetaBatch`, projects out `privateKey`) |
 | `/api/vanity/plans` | `app/api/vanity/plans/route.ts` | Save 30+ pattern shared Vanity plans (30-day TTL, zero secrets) |
@@ -143,8 +144,8 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 9. **Wordlist & Batch Generator** — Offline BIP-39 phrase generation, fixed last word, custom word pools, deterministic Feistel sequential/permuted sharding, background worker pool.
    - *Key files*: `app/wordlist/page.tsx`, `components/vault/{wordlist-*,batch-generator-*,use-wordlist-*}.*`, `lib/wordlist-sequential/*`, `lib/batch-generator-worker.ts`, `store/wordlist-save.ts`, `app/api/wordlist/progress/route.ts`.
    - *Depends on*: `lib/storage-backend/*`, `lib/vanity-seed-core.ts`, `lib/fast-bip39-seed.ts`.
-10. **Vanity Address Generator** — Multi-mode EVM/Base58/seed vanity worker pools, feasibility gating, Quick Use position picker, Address Plan (up to 500 patterns), shared plans, presets, runs, match metadata, activity log, benchmarks/perf probe.
-    - *Key files*: `app/vanity/page.tsx`, `components/vault/{vanity-*,quick-use-*,pick-from-wallets-*}.*`, `lib/vanity-*.ts`, `lib/vanity-plan/*`, `lib/vanity-positions/*`, `app/api/vanity/**/route.ts`.
+10. **Vanity Address Generator** — Multi-mode EVM/Base58/seed vanity worker pools, feasibility gating, Quick Use position picker, Address Plan (up to 500 patterns), shared plans, presets, runs, match metadata, cumulative `vanity_progress_log` counter (`VanityProgressBanner`), activity log, benchmarks/perf probe.
+    - *Key files*: `app/vanity/page.tsx`, `components/vault/{vanity-*,quick-use-*,pick-from-wallets-*}.*`, `lib/vanity-*.ts`, `lib/vanity-plan/*`, `lib/vanity-positions/*`, `lib/db/vanity-progress-log-db.ts`, `app/api/vanity/**/route.ts`.
     - *Depends on*: `lib/guards/vanity-validator.ts`, `lib/vanity-preset-db-helpers.ts`, `lib/storage-backend/*`, MongoDB.
 11. **Recovery Workbench (BIP-39 + 5. Partial Key Recovery + DLP Algorithm Lab)** — Mnemonic recovery grid/worker plus 64-hex Partial Key Recovery with auto-routed Linear batched-affine workers, deterministic BSGS (`<=32`-bit, `<=65,536` baby steps), Pollard's Kangaroo (pubkey or outgoing TX hash), cross-device run history & exact per-shard sequential resume, and toy-curve DLP Algorithm Lab (Linear, BSGS, Kangaroo, Pollard's Rho, Pohlig-Hellman).
     - *Key files*: `app/recover/page.tsx`, `app/recover/partial-key/page.tsx`, `components/vault/partial-key-recovery/{recovery-*,partial-key-*}.tsx`, `components/vault/{use-partial-key-recovery*,use-partial-key-multi-jobs,use-tx-public-key-resolver,dlp-algorithm-lab,dlp-secp256k1-matrix}.*`, `lib/recovery-*.ts`, `lib/partial-key-recovery/*`, `lib/dlp-lab/*`, `app/api/recover/history/route.ts`.
@@ -178,7 +179,7 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 
 Appended from read-only data/services scan at `2026-12-22T07-16-22Z` and updated at `2026-12-23T11-09-41Z` (`v0.1.26`).
 
-## 7. Data Models & MongoDB Collections (22 Collections)
+## 7. Data Models & MongoDB Collections (24 Collections)
 
 All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordlist_progress`, which calls `getMongoDb()` directly inside `app/api/wordlist/progress/route.ts`.
 
@@ -206,10 +207,12 @@ All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordl
 | 20 | `wallet_alert_history` | `lib/db/alerts-db.ts` | `id`, `userId`, `dedupeKey`, `ruleId`, `address`, `chain`, `symbol`, `previousBalance`, `newBalance`, `deltaFormatted`, `explorerUrl`, `triggeredAt` | Unique `dedupeKey`; `(userId, triggeredAt desc)` | `ruleId -> wallet_alert_rules.id` |
 | 21 | `wordlist_progress` | `app/api/wordlist/progress/route.ts` | `userId`, `shardId`, `dateKey`, `daySlot`, `workerId`, `workerCount`, `mode`, `wordCount`, `rangeStart`, `rangeEnd`, `rangeTotal`, `visitIndex`, `cursor`, `total`, `attempts`, `phase`, `updatedAt` | **None created in code** | MongoDB fallback mirror of Sheet `saveProgress`/`loadProgress` checkpoints |
 | 22 | `recovery_templates` | `lib/db/recovery-templates-db.ts` | `runId`, `userId`, `templateSignature`, `rawTemplate`, `granularity`, `createdAt`, `updatedAt` | Unique `(userId, runId)` | Scoped by `userId`; deleted with matching `recovery_history` run (`RULES.md §5` owner decision `2026-12-23`) |
+| 23 | `recovery_blocks` | `lib/db/recovery-blocks-db.ts` | `runId`, `userId`, `blockIndex`, `startIndex`, `endIndex`, `status`, `claimedBy`, `claimedAt`, `completedAt`, `updatedAt` | Unique `(runId, blockIndex)`; `(runId, status)` | Atomic `2^22`-key blocks for Partial Key Recovery only (never used by Vanity); deleted with run |
+| 24 | `vanity_progress_log` | `lib/db/vanity-progress-log-db.ts` | `userId`, `runId`, `sessionId`, `keysGenerated`, `mode?`, `createdAt`, `updatedAt` | Unique `(userId, runId)`; `(userId, sessionId)` | Lightweight cumulative key-count log per Vanity run/session (zero claim/lock/lookup logic) |
 
-*Note on relations*: MongoDB stores no enforced foreign-key constraints; links above are logical string references. Bulk deletes (`POST /api/addresses/bulk-delete`) delete from `wallet_addresses` and `wallet_secrets` and write tombstones to `deleted_wallet_ids`, but do not cascade-delete `wallet_list_members` or `wallet_alert_rules`. `DELETE /api/recover/history` cascades deletes to `recovery_templates`.
+*Note on relations*: MongoDB stores no enforced foreign-key constraints; links above are logical string references. Bulk deletes (`POST /api/addresses/bulk-delete`) delete from `wallet_addresses` and `wallet_secrets` and write tombstones to `deleted_wallet_ids`, but do not cascade-delete `wallet_list_members` or `wallet_alert_rules`. `DELETE /api/recover/history` cascades deletes to `recovery_templates` and `recovery_blocks`.
 
-## 8. API Endpoints & Returned Fields (34 Route Files)
+## 8. API Endpoints & Returned Fields (36 Route Files)
 
 ### Secret-Field List Response Audit (Flagged)
 - **FLAGGED — `POST /api/secrets/batch`** (`app/api/secrets/batch/route.ts:46-54`): Returns a **list** (`{ ok, items: [{ walletId, type, secret, address?, createdAt }] }`) containing plaintext `secret` values (up to 200 ids per request). Intentional for Wallets table in-memory display per `RULES.md §5`. Protected by fail-closed `authenticateSecretRoute()` (`503` if `SITE_PASSCODE` unset, `401` if missing/invalid session/token) and `middleware.ts` (`v0.1.18`).
@@ -217,7 +220,7 @@ All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordl
 - **Single-record secret reads (not lists)**:
   - `GET /api/secrets/[id]`: Returns `{ walletId, type, secret, createdAt }` for one `walletId`/address. Protected by fail-closed `authenticateSecretRoute()`.
   - `GET /api/secrets/recovery-templates/[runId]`: Returns `{ runId, templateSignature, rawTemplate, granularity, updatedAt }` for one `runId`. Protected by `authenticateSecretRoute()` + `checkSecretRateLimit()` (`60/m`).
-- **All other list endpoints verified free of secret fields**: `GET /api/secrets/status` returns only `{ walletId, present }`; `GET /api/addresses` uses `toPublicDto`; `GET /api/vanity/matches` projects `{ _id: 0, privateKey: 0 }`; `GET /api/vanity/presets`, `GET /api/vanity/runs`, `GET /api/recover/history`, `GET /api/wordlist/progress`, `GET /api/lists`, `GET /api/address-book`, `GET /api/alerts`, and `GET /api/portfolio/snapshots` return public metadata only.
+- **All other list endpoints verified free of secret fields**: `GET /api/secrets/status` returns only `{ walletId, present }`; `GET /api/addresses` uses `toPublicDto`; `GET /api/vanity/matches` projects `{ _id: 0, privateKey: 0 }`; `GET /api/vanity/presets`, `GET /api/vanity/progress`, `GET /api/vanity/runs`, `GET /api/recover/history`, `GET /api/wordlist/progress`, `GET /api/lists`, `GET /api/address-book`, `GET /api/alerts`, and `GET /api/portfolio/snapshots` return public metadata only.
 
 ### Complete Endpoint Reference
 
@@ -251,6 +254,7 @@ All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordl
 | `/api/market/klines` | `GET` | `authenticateSecretRoute` *(fail-closed)* | `{ ok: true, symbol, interval, range, candles[] }` | `{ ok: false, candles: [] }` |
 | `/api/market/macro` | `GET` | `authenticateSecretRoute` *(fail-closed)* | `{ updatedAt, disclaimer, apiTermsNote, series[] }` | Same shape (HTTP 200 fallback) |
 | `/api/vanity/presets` | `GET`, `POST`, `PATCH`, `DELETE` | `authenticateSecretRoute` + `buildVanityPresetUserScope` | `GET`: `{ presets[] }` · `POST`: `{ ok: true, savedCount }` · `PATCH`/`DELETE`: `{ ok: true }` | `{ error }` / `{ presets: [] }` |
+| `/api/vanity/progress` | `GET`, `POST` | `authenticateSecretRoute` + rate limit (`120/m` GET, `180/m` POST) + CSRF on POST + `buildVanityPresetUserScope` + Zod | `{ ok: true, sessionKeys, allTimeKeys, runKeys, runCount? }` (`no-store`) | `{ ok: false, error }` |
 | `/api/vanity/runs` | `GET`, `POST`, `DELETE` | `authenticateSecretRoute` + `resolveVanityUserId` | `GET`: `{ runs[] }` · `POST`/`DELETE`: `{ ok: true }` | `{ error }` / `{ runs: [] }` |
 | `/api/vanity/matches` | `GET`, `POST`, `DELETE` | `authenticateSecretRoute` + `resolveVanityUserId` | `GET`: `{ matches[] }` *(no `privateKey`)* · `POST`: `{ ok: true, savedCount, skippedCount }` · `DELETE`: `{ ok: true }` | `{ error }` / `{ matches: [] }` |
 | `/api/vanity/plans` | `POST` | CSRF + `requirePlanRouteSession` *(delegates to `authenticateSecretRoute`)* + rate limit (60/m) | `{ ok: true, id, createdAt, expiresAt, patternCount, groupCount }` | `{ ok: false, error }` |
@@ -297,7 +301,7 @@ All MongoDB access runs through `getMongoDb()` (`lib/db/mongo.ts`) except `wordl
 ## 10. Storage Layers
 
 ### MongoDB
-Primary server persistence for the 22 collections documented in Section 7. `app/api/addresses/*` protects `wallet_addresses` via `writeWalletAddressRecord()` and tombstones via `deleted_wallet_ids`. `recovery_templates` stores encrypted-session-gated Partial Key Recovery templates synced by `runId` per owner decision in `RULES.md §5`.
+Primary server persistence for the 24 collections documented in Section 7. `app/api/addresses/*` protects `wallet_addresses` via `writeWalletAddressRecord()` and tombstones via `deleted_wallet_ids`. `recovery_templates` stores encrypted-session-gated Partial Key Recovery templates synced by `runId` per owner decision in `RULES.md §5`. `recovery_blocks` handles atomic `2^22`-key block claims strictly for Partial Key Recovery, while `vanity_progress_log` records lightweight cumulative key totals per Vanity run/session with zero locking or range tracking.
 
 ### Google Sheets (`POST /api/sheet-store` / `lib/sheets/client.ts`)
 Optional Apps Script backend (chunk size `200`, timeout `30s`, max busy retries `2`). All 16 supported `SheetStoreAction` values:
@@ -327,7 +331,7 @@ Client routing (`lib/storage-backend/*`) switches between MongoDB, Sheet, or Bot
 
 ## 12. Known Gaps (Data & Services)
 
-1. **Fail-closed route auth (`authenticateSecretRoute`)**: All 29 non-public routes (including `/api/explorer`, `/api/ai`, `/api/market*`, and `/api/secrets/recovery-templates/[runId]`) now enforce `authenticateSecretRoute()` / `requirePlanRouteSession()` inside the handler in addition to `middleware.ts`. Only `/api/health`, `/api/version`, `/api/auth`, `/api/auth/session`, and `/api/auth/logout` are intentionally public/auth-bootstrap.
+1. **Fail-closed route auth (`authenticateSecretRoute`)**: All 31 non-public routes (including `/api/explorer`, `/api/ai`, `/api/market*`, `/api/secrets/recovery-templates/[runId]`, `/api/secrets/recovery-blocks/[runId]`, and `/api/vanity/progress`) enforce `authenticateSecretRoute()` / `requirePlanRouteSession()` inside the handler in addition to `middleware.ts`. Only `/api/health`, `/api/version`, `/api/auth`, `/api/auth/session`, and `/api/auth/logout` are intentionally public/auth-bootstrap.
 2. **Fail-closed rate limiter (`v0.1.33`)**: `checkSecretRateLimit()` (`lib/auth/secret-auth.ts`) returns `'allowed' | 'limited' | 'unavailable'` and fails closed (`503 Rate limiter unavailable` via `createRateLimitRejectionResponse()`) on any MongoDB error, missing doc, or non-finite/non-integer/non-positive `count` (`Number.isSafeInteger(res.count) && res.count >= 1`), keeping `429 Rate limit exceeded` strictly for over-limit requests.
 3. **Plaintext secret/template storage & batch list return**: `wallet_secrets.secret`, `recovery_templates.rawTemplate`, and Google Sheets store plaintext secrets/templates (documented owner decisions in `RULES.md §5`), and `POST /api/secrets/batch` + `POST /api/sheet-store` (`revealSecretsBatch`) return arrays of plaintext secrets.
 4. **6 collections missing explicit indexes**: `app_settings`, `vanity_presets`, `vanity_runs`, `vanity_matches`, `wallet_secret_audit`, `wordlist_progress`.

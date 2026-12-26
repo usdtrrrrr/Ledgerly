@@ -22,6 +22,7 @@ import {
   resolvePoolExclusions,
 } from '@/lib/vanity-pool-helpers'
 import type { VanityExclusionConfig } from '@/lib/vanity-exclusions'
+import { getSharedVanityProgressReporter } from '@/lib/vanity-progress-client'
 import type { VanityMatchEntry } from '@/lib/vanity-sync'
 
 export interface VanityRunnerProgressStats {
@@ -98,11 +99,13 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
       dropFulfilledPatterns: !isOneByOne && dropFulfilledPatterns,
       exclusions: resolvedExclusions,
       spawnWorker: spawnSeedWorker,
-      onProgress: (total, rate, elapsed, seedsRate, stats) =>
+      onProgress: (total, rate, elapsed, seedsRate, stats) => {
+        getSharedVanityProgressReporter().recordRunProgress(runId, total, 'seed-12')
         onProgress(total, rate, elapsed, {
           totalNearMisses: stats.totalNearMisses, perPatternStats: stats.perPatternStats, bestMatch: stats.bestMatch,
           perWorkerSpeeds: stats.perWorkerSpeeds, perWorkerAttempts: stats.perWorkerAttempts, perWorkerSeedSpeeds: stats.perWorkerSeedSpeeds, totalSeedsSpeed: seedsRate,
-        }),
+        })
+      },
       onSample: (sample, workerSpeed, stats, workerIdx) =>
         onSample?.(sample, workerSpeed, {
           totalNearMisses: stats.totalNearMisses, perPatternStats: stats.perPatternStats, bestMatch: stats.bestMatch,
@@ -127,7 +130,10 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
         onMatch(entry)
         advanceOneByOneIfSatisfied(hit.targetQualified)
       },
-      onStopped,
+      onStopped: (total, elapsed, reason) => {
+        void getSharedVanityProgressReporter().flushRunProgress(runId, total, 'seed-12')
+        onStopped(total, elapsed, reason)
+      },
       onError,
     }
     poolHandle = createVanitySeedWorkerPool(seedOptions)
@@ -145,7 +151,10 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
     dropFulfilledPatterns: !isOneByOne && dropFulfilledPatterns,
     exclusions: resolvedExclusions,
     spawnWorker,
-    onProgress,
+    onProgress: (total, rate, elapsed, stats) => {
+      getSharedVanityProgressReporter().recordRunProgress(runId, total, 'raw-key')
+      onProgress(total, rate, elapsed, stats)
+    },
     onSample,
     onFound: (
       address: string, privateKey: `0x${string}`, matchedPattern: string, highlightRanges: Array<[number, number]>,
@@ -167,7 +176,10 @@ export const startVanityPool = (options: StartVanityPoolOptions): { stop: () => 
       onMatch(entry)
       advanceOneByOneIfSatisfied(targetMeta?.targetQualified)
     },
-    onStopped,
+    onStopped: (total, elapsed, reason) => {
+      void getSharedVanityProgressReporter().flushRunProgress(runId, total, 'raw-key')
+      onStopped(total, elapsed, reason)
+    },
     onError,
   })
   return poolHandle

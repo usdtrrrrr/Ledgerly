@@ -3,6 +3,7 @@ import React from 'react'
 import { SheetRoutingToggle } from '@/components/vault/sheet-routing-toggle'
 import { VanityExclusionsPanel } from '@/components/vault/vanity-exclusions-panel'
 import { VanityPanel } from '@/components/vault/vanity-panel'
+import { VanityProgressBanner } from '@/components/vault/vanity-progress-banner'
 
 export default function VanityPage(): React.ReactElement {
   return (
@@ -16,6 +17,7 @@ export default function VanityPage(): React.ReactElement {
         </div>
         <SheetRoutingToggle compact />
       </div>
+      <VanityProgressBanner />
       <VanityPanel />
       <VanityExclusionsPanel />
     </div>

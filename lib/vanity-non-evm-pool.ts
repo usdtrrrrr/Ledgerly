@@ -1,6 +1,7 @@
 // lib/vanity-non-evm-pool.ts — Multi-worker pool coordinator and live benchmark runner for non-EVM (BTC/SOL/TRX/SUI/APT) Vanity generation
 import type { Base58PlacementMode, Base58VanityChain, NonEvmSecretMode } from '@/lib/vanity-base58'
 import type { NonEvmWorkerCommand, NonEvmWorkerEvent } from '@/lib/vanity-non-evm-worker'
+import { getSharedVanityProgressReporter } from '@/lib/vanity-progress-client'
 
 export interface NonEvmPoolMatchPayload {
   address: string
@@ -97,6 +98,7 @@ export const startNonEvmVanityPool = (params: {
   const count = Math.max(1, Math.min(16, Math.floor(params.workerCount || 1)))
   const workers: Worker[] = []
   const perWorkerAttempts: number[] = new Array(count).fill(0)
+  const progressRunId = `nevm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   const startMs = performance.now()
   let stopped = false
   let lastProgressFlush = 0
@@ -104,6 +106,7 @@ export const startNonEvmVanityPool = (params: {
   const stopAll = (): void => {
     if (stopped) return
     stopped = true
+    void getSharedVanityProgressReporter().flushRunProgress(progressRunId, sumAttempts(), 'base58')
     for (const w of workers) w.terminate()
     workers.length = 0
   }
@@ -127,6 +130,7 @@ export const startNonEvmVanityPool = (params: {
           lastProgressFlush = now
           const total = sumAttempts()
           const elapsed = Math.max(1, Math.round(now - startMs))
+          getSharedVanityProgressReporter().recordRunProgress(progressRunId, total, 'base58')
           params.onProgress(total, elapsed, Math.round((total / elapsed) * 1000))
         }
       } else if (ev.type === 'match') {
