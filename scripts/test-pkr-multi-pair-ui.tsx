@@ -33,7 +33,7 @@ const run = async (): Promise<void> => {
   const dom = setupHappyDomEnv({ width: 1024, height: 900 })
   const [{ createRoot }, { PartialKeyMultiPairPanel }] = await Promise.all([
     import('react-dom/client'),
-    import('../components/vault/partial-key-multi-pair-panel'),
+    import('../components/vault/partial-key-recovery/partial-key-multi-pair-panel'),
   ])
 
   const host = document.createElement('div')

@@ -16,8 +16,8 @@ const run = async (): Promise<void> => {
   ] = await Promise.all([
     import('react-dom/client'),
     import('../lib/partial-key-recovery'),
-    import('../components/vault/partial-key-recovery-resume-strip'),
-    import('../components/vault/partial-key-recovery-history-panel'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-resume-strip'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-history-panel'),
   ])
 
   const host = document.createElement('div')
@@ -113,7 +113,7 @@ const run = async (): Promise<void> => {
 
     // Case 6: Grouped History Panel — wallet label header, no local checkbox, live/stale/active-elsewhere, rendered row metrics
     const runningHere = { ...recBase, id: 'run-live', status: 'running' as const, targetAddress: 'abcdef0123456789abcdef0123456789abcdef01', updatedAt: new Date(nowMs - 30_000).toISOString() }
-    const runningElsewhere = { ...recBase, id: 'run-other', status: 'running' as const, targetAddress: '0xABCDEF0123456789ABCDEF0123456789ABCDEF01', updatedAt: new Date(nowMs - 60_000).toISOString() }
+    const runningElsewhere = { ...recBase, id: 'run-other', status: 'running' as const, targetAddress: '0xABCDEF0123456789ABCDEF0123456789ABCDEF01', updatedAt: new Date(nowMs - 60_000).toISOString(), updatedByDeviceId: 'dev-other-browser' }
     const runningStale = { ...recBase, id: 'run-stale', status: 'running' as const, targetAddress: '0xabcdef0123456789abcdef0123456789abcdef01', updatedAt: new Date(nowMs - 6 * 60_000).toISOString() }
     const kangarooRec = pkr.buildRecoveryHistoryRecord({
       id: 'k-1', createdAt: '2026-12-22T11:00:00.000Z', parsed, templateSignature: sig,

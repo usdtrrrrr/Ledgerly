@@ -40,13 +40,14 @@ export const buildLaunchRunPlan = (input: {
   readonly resumeSaved: boolean; readonly overrideRecord?: RecoveryHistoryRecord; readonly activeResumeRecord: RecoveryHistoryRecord | null
   readonly liveRunId: string | null; readonly templateSig: string; readonly selectedWorkers: number
   readonly engineSelection: EngineSelectionResult; readonly contiguousRange: ContiguousBlankRange | null
+  readonly force?: boolean
 }): { readonly ok: false; readonly error: string | null } | { readonly ok: true; readonly plan: LaunchRunPlan } => {
   const { parsed, isTargetInvalid, addrCheck, pubCheck, secondaryCheck } = input
   if (!parsed.isValid || isTargetInvalid) {
     return { ok: false, error: isTargetInvalid ? (addrCheck.error ?? pubCheck.error ?? secondaryCheck.error ?? 'Invalid target configuration') : null }
   }
   const targetRec = input.resumeSaved ? (input.overrideRecord ?? input.activeResumeRecord) : null
-  if (targetRec && isRunActiveElsewhereRecently(targetRec, input.liveRunId)) {
+  if (!input.force && targetRec && isRunActiveElsewhereRecently(targetRec, input.liveRunId)) {
     return { ok: false, error: 'Cannot resume: this run was updated elsewhere within the last 5 minutes.' }
   }
   const canUseRec = Boolean(

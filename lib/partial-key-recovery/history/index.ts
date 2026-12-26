@@ -50,6 +50,12 @@ export {
 } from './history-builder'
 
 export {
+  getOrCreatePkrDeviceId,
+  PKR_DEVICE_ID_KEY,
+  setPkrDeviceIdForTests,
+} from './history-session'
+
+export {
   computeRunPercentTested,
   formatBlanksAndOffset,
   formatElapsedCompact,

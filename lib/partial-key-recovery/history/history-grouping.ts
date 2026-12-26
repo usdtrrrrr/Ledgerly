@@ -1,6 +1,7 @@
 // lib/partial-key-recovery/history-grouping.ts — Group Partial Key Recovery history by normalized target with wallet labels, stale detection, and row metrics
 import { computeBigIntPercent } from '../storage'
 import { canonicalTargetKey } from '../target-normalizer'
+import { getOrCreatePkrDeviceId } from './history-session'
 import type { RecoveryHistoryRecord } from './history-types'
 
 export const STALE_RUNNING_MS = 5 * 60 * 1000
@@ -111,9 +112,11 @@ export const isRunActiveElsewhereRecently = (
   run: RecoveryHistoryRecord,
   liveRunId: string | null,
   nowMs: number = Date.now(),
+  currentDeviceId: string | null = getOrCreatePkrDeviceId(),
 ): boolean => {
   if (run.status !== 'running') return false
   if (liveRunId && run.id === liveRunId) return false
+  if (currentDeviceId && run.updatedByDeviceId && run.updatedByDeviceId === currentDeviceId) return false
   const updatedMs = Date.parse(run.updatedAt)
   if (!Number.isFinite(updatedMs)) return false
   return nowMs - updatedMs < STALE_RUNNING_MS

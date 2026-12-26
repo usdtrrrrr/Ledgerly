@@ -4,8 +4,8 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
 import { Window } from 'happy-dom'
-import { PartialKeyStartOffsetControl } from '../components/vault/partial-key-start-offset-control'
-import { PartialKeyRecoveryStats } from '../components/vault/partial-key-recovery-stats'
+import { PartialKeyStartOffsetControl } from '../components/vault/partial-key-recovery/partial-key-start-offset-control'
+import { PartialKeyRecoveryStats } from '../components/vault/partial-key-recovery/partial-key-recovery-stats'
 import { privateKeyToAddress } from 'viem/accounts'
 import {
   computePercentFromStartOffset,

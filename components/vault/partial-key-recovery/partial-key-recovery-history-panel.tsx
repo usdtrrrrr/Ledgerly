@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react'
 import { History, RefreshCw, Search } from 'lucide-react'
-import { PartialKeyRecoveryHistoryRow } from '@/components/vault/partial-key-recovery-history-row'
+import { PartialKeyRecoveryHistoryRow } from '@/components/vault/partial-key-recovery/partial-key-recovery-history-row'
 import {
   filterRecoveryHistory, groupRecoveryHistory,
   type RecoveryHistoryFilter, type RecoveryHistoryRecord, type RecoveryHistorySyncState, type WalletLabelLookupItem,
@@ -21,7 +21,7 @@ export interface PartialKeyRecoveryHistoryPanelProps {
   readonly notice: string | null
   readonly disabled: boolean
   readonly onSyncNow: () => void
-  readonly onResumeRecord: (record: RecoveryHistoryRecord) => void
+  readonly onResumeRecord: (record: RecoveryHistoryRecord, force?: boolean) => void
   readonly onLoadRerunRecord: (record: RecoveryHistoryRecord) => void
   readonly onDeleteRecord: (id: string) => void
 }

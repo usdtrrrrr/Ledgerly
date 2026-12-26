@@ -19,8 +19,8 @@ const run = async (): Promise<void> => {
   ] = await Promise.all([
     import('react-dom/client'),
     import('../lib/partial-key-recovery'),
-    import('../components/vault/partial-key-recovery-worker-card'),
-    import('../components/vault/partial-key-recovery-activity-log'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-worker-card'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-activity-log'),
   ])
 
   const host = document.createElement('div')
@@ -177,9 +177,9 @@ const run = async (): Promise<void> => {
       'lib/partial-key-recovery/engines/linear/worker-runner.ts',
       'lib/partial-key-recovery/engines/linear/worker.ts',
       'components/vault/use-partial-key-recovery-log.ts',
-      'components/vault/partial-key-recovery-activity-log.tsx',
-      'components/vault/partial-key-recovery-sample-row.tsx',
-      'components/vault/partial-key-recovery-worker-card.tsx',
+      'components/vault/partial-key-recovery/partial-key-recovery-activity-log.tsx',
+      'components/vault/partial-key-recovery/partial-key-recovery-sample-row.tsx',
+      'components/vault/partial-key-recovery/partial-key-recovery-worker-card.tsx',
     ]
     for (const f of checkedFiles) {
       const content = readFileSync(f, 'utf8')

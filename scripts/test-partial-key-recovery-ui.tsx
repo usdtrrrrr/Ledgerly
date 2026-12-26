@@ -14,8 +14,8 @@ const run = async (): Promise<void> => {
   const [{ createRoot }, { VanitySectionTabs }, { PartialKeyRecoveryPanel }, { PartialKeyRecoveryMatchCard }] = await Promise.all([
     import('react-dom/client'),
     import('../components/vault/vanity-section-tabs'),
-    import('../components/vault/partial-key-recovery-panel'),
-    import('../components/vault/partial-key-recovery-match-card'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-panel'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-match-card'),
   ])
 
   const host = document.createElement('div')

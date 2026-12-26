@@ -1,5 +1,6 @@
 // lib/partial-key-recovery/history-builder.ts — Pure helper constructing non-secret RecoveryHistoryRecord snapshots
 import { nowVietnamIsoString } from '../../time-vn'
+import { getOrCreatePkrDeviceId } from './history-session'
 import { computeMaskedTemplatePreview, computeShardCheckpoints } from './history-storage'
 import { normalizePublicKeyInput, normalizeTargetAddressInput, normalizeTxHashInput } from '../target-normalizer'
 import type {
@@ -30,6 +31,7 @@ export interface BuildHistoryRecordInput {
   readonly bsgsMeta?: RecoveryBsgsMeta
   readonly wrapStartOffset?: string
   readonly maxRepeat?: number | null
+  readonly updatedByDeviceId?: string
 }
 
 export const buildRecoveryHistoryRecord = (input: BuildHistoryRecordInput): RecoveryHistoryRecord => {
@@ -64,6 +66,7 @@ export const buildRecoveryHistoryRecord = (input: BuildHistoryRecordInput): Reco
     ...(input.bsgsMeta ? { bsgsMeta: input.bsgsMeta } : {}),
     ...(input.wrapStartOffset && input.wrapStartOffset !== '0' ? { wrapStartOffset: input.wrapStartOffset } : {}),
     ...(input.maxRepeat === 1 || input.maxRepeat === 2 || input.maxRepeat === 3 || input.maxRepeat === 4 ? { maxRepeat: input.maxRepeat } : {}),
+    updatedByDeviceId: input.updatedByDeviceId ?? getOrCreatePkrDeviceId(),
     source: 'local',
     createdAt: input.createdAt,
     updatedAt: nowIso,

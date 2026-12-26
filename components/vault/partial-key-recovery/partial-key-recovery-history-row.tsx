@@ -19,7 +19,7 @@ export interface PartialKeyRecoveryHistoryRowProps {
   readonly liveRunId: string | null
   readonly nowMs?: number
   readonly disabled: boolean
-  readonly onResumeRecord: (record: RecoveryHistoryRecord) => void
+  readonly onResumeRecord: (record: RecoveryHistoryRecord, force?: boolean) => void
   readonly onLoadRerunRecord: (record: RecoveryHistoryRecord) => void
   readonly onDeleteRecord: (id: string) => void
 }
@@ -81,6 +81,11 @@ export const PartialKeyRecoveryHistoryRow = ({
           {blanksOffset}
           {activeElsewhere ? ' · Active on another device within 5m' : ''}
         </p>
+        {resumable && activeElsewhere && (
+          <p role="alert" className="text-[11px] font-sans text-amber-300">
+            Force Resume may overwrite another device&apos;s progress on this run.
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
         {resumable && (
@@ -93,6 +98,17 @@ export const PartialKeyRecoveryHistoryRow = ({
           >
             <Play className="w-3 h-3" />
             <span>Resume</span>
+          </button>
+        )}
+        {resumable && activeElsewhere && !disabled && (
+          <button
+            type="button"
+            onClick={() => onResumeRecord(run, true)}
+            title="Override the 5-minute lock and resume anyway"
+            className="min-h-[44px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-100 bg-amber-950/60 border border-amber-500/50 hover:bg-amber-900/60 rounded cursor-pointer whitespace-nowrap"
+          >
+            <Play className="w-3 h-3" />
+            <span>Force Resume</span>
           </button>
         )}
         <button

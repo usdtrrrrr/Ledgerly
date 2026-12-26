@@ -116,6 +116,8 @@ export const sanitizeRecoveryHistoryRecord = (raw: unknown, defaultSource: Recov
   const wrapBig = parseBigIntString(safe.wrapStartOffset)
   const wrapStartOffset = wrapBig !== null && wrapBig > ZERO ? wrapBig.toString() : undefined
   const maxRepeat = safe.maxRepeat === 1 || safe.maxRepeat === 2 || safe.maxRepeat === 3 || safe.maxRepeat === 4 ? safe.maxRepeat : undefined
+  const rawDeviceId = sanitizeOptionalString(safe.updatedByDeviceId, 80)
+  const updatedByDeviceId = rawDeviceId && /^[a-zA-Z0-9._-]+$/.test(rawDeviceId) ? rawDeviceId : undefined
   const updatedAt = typeof safe.updatedAt === 'string' && !Number.isNaN(Date.parse(safe.updatedAt)) ? toVietnamIsoString(safe.updatedAt) : toVietnamIsoString()
   const createdAt = typeof safe.createdAt === 'string' && !Number.isNaN(Date.parse(safe.createdAt)) ? toVietnamIsoString(safe.createdAt) : updatedAt
 
@@ -128,6 +130,7 @@ export const sanitizeRecoveryHistoryRecord = (raw: unknown, defaultSource: Recov
     ...(targetAddress ? { targetAddress } : {}), ...(targetPublicKey ? { targetPublicKey } : {}), ...(targetTxHash ? { targetTxHash } : {}),
     ...(kangarooMeta ? { kangarooMeta } : {}), ...(bsgsMeta ? { bsgsMeta } : {}), ...(label ? { label } : {}),
     ...(wrapStartOffset ? { wrapStartOffset } : {}), ...(maxRepeat !== undefined ? { maxRepeat } : {}),
+    ...(updatedByDeviceId ? { updatedByDeviceId } : {}),
   }
 }
 
@@ -147,5 +150,6 @@ export const toRemoteSyncPayload = (record: RecoveryHistoryRecord): Record<strin
   ...(record.bsgsMeta ? { bsgsMeta: record.bsgsMeta } : {}),
   ...(record.wrapStartOffset ? { wrapStartOffset: record.wrapStartOffset } : {}),
   ...(record.maxRepeat !== undefined && record.maxRepeat !== null ? { maxRepeat: record.maxRepeat } : {}),
+  ...(record.updatedByDeviceId ? { updatedByDeviceId: record.updatedByDeviceId } : {}),
   ...(record.label ? { label: record.label } : {}),
 })

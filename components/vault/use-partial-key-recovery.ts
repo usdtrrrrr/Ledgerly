@@ -2,7 +2,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { RecoveryRunStatus } from '@/components/vault/partial-key-recovery-progress'
+import type { RecoveryRunStatus } from '@/components/vault/partial-key-recovery/partial-key-recovery-progress'
 import { usePartialKeyRecoveryHistory } from '@/components/vault/use-partial-key-recovery-history'
 import { usePartialKeyRecoveryLog } from '@/components/vault/use-partial-key-recovery-log'
 import { usePartialKeyRecoveryMatches } from '@/components/vault/use-partial-key-recovery-matches'
@@ -118,9 +118,9 @@ export const usePartialKeyRecovery = ({ syncedWorkerCount, maxWorkerCount, autoS
   }, [status, shards, parsed.totalCombinations, blankPositionsLabel, addrCheck.normalized, syncIdleShards])
   useEffect(() => () => { usePartialKeyCoordinatorStore.getState().registerPair1Handlers(null); clearSecretsMemory() }, [clearSecretsMemory])
 
-  const launchPool = useCallback((resumeSaved: boolean, overrideRecord?: RecoveryHistoryRecord): void => {
+  const launchPool = useCallback((resumeSaved: boolean, overrideRecord?: RecoveryHistoryRecord, force?: boolean): void => {
     const prep = buildLaunchRunPlan({
-      parsed, isTargetInvalid, addrCheck, pubCheck, secondaryCheck, resumeSaved, overrideRecord,
+      parsed, isTargetInvalid, addrCheck, pubCheck, secondaryCheck, resumeSaved, overrideRecord, force,
       activeResumeRecord, liveRunId: historyStore.liveRunId, templateSig, selectedWorkers, engineSelection, contiguousRange,
     })
     if (!prep.ok) { if (prep.error) setErrorMsg(prep.error); return }
@@ -167,9 +167,9 @@ export const usePartialKeyRecovery = ({ syncedWorkerCount, maxWorkerCount, autoS
     if (status !== 'running' && status !== 'paused') { setTestedCount(0); setEvaluatedOffsetCount(BigInt(0)); setElapsedMs(0); setRatePerSec(0); setStatus('idle') }
     historyStore.clearCheckpointMarker(recordId ?? activeResumeRecord?.id ?? '')
   }
-  const loadHistoryRun = async (record: RecoveryHistoryRecord, mode: 'resume' | 'rerun'): Promise<void> => {
+  const loadHistoryRun = async (record: RecoveryHistoryRecord, mode: 'resume' | 'rerun', force?: boolean): Promise<void> => {
     setErrorMsg(null)
-    if (mode === 'resume' && isRunActiveElsewhereRecently(record, historyStore.liveRunId)) { historyStore.showNotice('Resume blocked: this run was updated elsewhere within the last 5 minutes.'); return }
+    if (mode === 'resume' && !force && isRunActiveElsewhereRecently(record, historyStore.liveRunId)) { historyStore.showNotice('Resume blocked: this run was updated elsewhere within the last 5 minutes.'); return }
     setGranularity(record.granularity); setTargetAddress(record.targetAddress ?? '')
     setWrapStartOffset(record.wrapStartOffset ?? '0'); setMaxRepeat(record.maxRepeat === 1 || record.maxRepeat === 2 || record.maxRepeat === 3 || record.maxRepeat === 4 ? record.maxRepeat : null)
     txRes.setTargetPublicKey(record.targetPublicKey ?? ''); txRes.setTargetTxHash(record.targetTxHash ?? '')

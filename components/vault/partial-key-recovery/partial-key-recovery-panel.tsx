@@ -4,17 +4,17 @@
 import React, { useState } from 'react'
 import { FlaskConical, KeyRound, ShieldCheck } from 'lucide-react'
 import { DlpAlgorithmLab } from '@/components/vault/dlp-algorithm-lab'
-import { PartialKeyRecoveryActivityLog } from '@/components/vault/partial-key-recovery-activity-log'
-import { PartialKeyRecoveryGrid } from '@/components/vault/partial-key-recovery-grid'
-import { PartialKeyRecoveryHistoryPanel } from '@/components/vault/partial-key-recovery-history-panel'
-import { PartialKeyRecoveryMatchCard } from '@/components/vault/partial-key-recovery-match-card'
-import { PartialKeyRecoveryProgress } from '@/components/vault/partial-key-recovery-progress'
-import { PartialKeyRecoveryResumeStrip } from '@/components/vault/partial-key-recovery-resume-strip'
-import { PartialKeyRecoveryShards } from '@/components/vault/partial-key-recovery-shards'
-import { PartialKeyStartOffsetControl } from '@/components/vault/partial-key-start-offset-control'
-import { PartialKeyRecoveryStats } from '@/components/vault/partial-key-recovery-stats'
-import { PartialKeyRecoveryTargetBar } from '@/components/vault/partial-key-recovery-target-bar'
-import { PartialKeyWorkerControl } from '@/components/vault/partial-key-worker-control'
+import { PartialKeyRecoveryActivityLog } from '@/components/vault/partial-key-recovery/partial-key-recovery-activity-log'
+import { PartialKeyRecoveryGrid } from '@/components/vault/partial-key-recovery/partial-key-recovery-grid'
+import { PartialKeyRecoveryHistoryPanel } from '@/components/vault/partial-key-recovery/partial-key-recovery-history-panel'
+import { PartialKeyRecoveryMatchCard } from '@/components/vault/partial-key-recovery/partial-key-recovery-match-card'
+import { PartialKeyRecoveryProgress } from '@/components/vault/partial-key-recovery/partial-key-recovery-progress'
+import { PartialKeyRecoveryResumeStrip } from '@/components/vault/partial-key-recovery/partial-key-recovery-resume-strip'
+import { PartialKeyRecoveryShards } from '@/components/vault/partial-key-recovery/partial-key-recovery-shards'
+import { PartialKeyStartOffsetControl } from '@/components/vault/partial-key-recovery/partial-key-start-offset-control'
+import { PartialKeyRecoveryStats } from '@/components/vault/partial-key-recovery/partial-key-recovery-stats'
+import { PartialKeyRecoveryTargetBar } from '@/components/vault/partial-key-recovery/partial-key-recovery-target-bar'
+import { PartialKeyWorkerControl } from '@/components/vault/partial-key-recovery/partial-key-worker-control'
 import { usePartialKeyRecovery } from '@/components/vault/use-partial-key-recovery'
 
 export interface PartialKeyRecoveryPanelProps {
@@ -110,8 +110,9 @@ export const PartialKeyRecoveryPanel = ({
             record={rec.activeResumeRecord}
             awaitsTemplatePaste={rec.templateUnavailableForResume}
             templateSignatureMatches={rec.resumeSignatureMatches}
-            disabled={!rec.parsed.isValid || rec.isTargetInvalid || rec.isActiveResumeLocked}
-            onResumeNext={(record) => rec.launchPool(true, record)}
+            disabled={!rec.parsed.isValid || rec.isTargetInvalid}
+            activeElsewhere={rec.isActiveResumeLocked}
+            onResumeNext={(record, force) => rec.launchPool(true, record, force)}
             onRestartZero={() => rec.launchPool(false)}
             onClearCheckpoint={(id) => rec.clearCheckpoint(id)}
           />
@@ -164,7 +165,7 @@ export const PartialKeyRecoveryPanel = ({
         templateSyncFailed={rec.historyStore.templateSyncFailed} isLoadingRemote={rec.historyStore.isLoadingRemote}
         notice={rec.historyStore.notice} disabled={isRunningOrPaused}
         onSyncNow={() => { void rec.historyStore.syncNow(false) }}
-        onResumeRecord={(record) => { void rec.loadHistoryRun(record, 'resume') }}
+        onResumeRecord={(record, force) => { void rec.loadHistoryRun(record, 'resume', force) }}
         onLoadRerunRecord={(record) => { void rec.loadHistoryRun(record, 'rerun') }}
         onDeleteRecord={(id) => { void rec.historyStore.deleteRun(id) }}
       />

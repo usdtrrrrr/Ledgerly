@@ -3,7 +3,7 @@
 
 import React, { useCallback, useState } from 'react'
 import { Activity, ArrowDownRight, Pause, Play, Sparkles, Trash2 } from 'lucide-react'
-import { PartialKeyRecoveryWorkerCard } from '@/components/vault/partial-key-recovery-worker-card'
+import { PartialKeyRecoveryWorkerCard } from '@/components/vault/partial-key-recovery/partial-key-recovery-worker-card'
 import {
   computeBigIntPercent,
   formatElapsedLabel,

@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useMemo, useRef, useState } from 'react'
-import { PartialKeyRecoverySlotEditor } from '@/components/vault/partial-key-recovery-slot-editor'
+import { PartialKeyRecoverySlotEditor } from '@/components/vault/partial-key-recovery/partial-key-recovery-slot-editor'
 import { normalizePastedKeyTemplate, sanitizeKeyTemplateInput, type KeyGranularity } from '@/lib/partial-key-recovery'
 
 const SAMPLE_TEMPLATE = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab____'

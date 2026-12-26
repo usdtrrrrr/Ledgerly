@@ -21,7 +21,7 @@ const renderSessionParity = async (label: string, opts: { cores: number; width: 
   const [{ createRoot }, { VanitySearchHeader }, { PartialKeyRecoveryRouteClient }] = await Promise.all([
     import('react-dom/client'),
     import('../components/vault/vanity-search-header'),
-    import('../components/vault/partial-key-recovery-route-client'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-route-client'),
   ])
 
   const vanityHost = document.createElement('div')

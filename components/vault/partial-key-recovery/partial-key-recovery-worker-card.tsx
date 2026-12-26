@@ -3,7 +3,7 @@
 
 import React from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { PartialKeyRecoverySampleRow } from '@/components/vault/partial-key-recovery-sample-row'
+import { PartialKeyRecoverySampleRow } from '@/components/vault/partial-key-recovery/partial-key-recovery-sample-row'
 import type { RecoveryShardCardSnapshot, RecoveryWorkerCardStatus } from '@/lib/partial-key-recovery'
 
 export interface PartialKeyRecoveryWorkerCardProps {

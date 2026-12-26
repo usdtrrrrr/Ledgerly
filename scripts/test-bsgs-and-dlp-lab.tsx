@@ -23,7 +23,7 @@ const run = async (): Promise<void> => {
     import('../lib/dlp-lab/algorithms'),
     import('../lib/dlp-lab/toy-curve'),
     import('../components/vault/dlp-algorithm-lab'),
-    import('../components/vault/partial-key-recovery-panel'),
+    import('../components/vault/partial-key-recovery/partial-key-recovery-panel'),
   ])
 
   const host = document.createElement('div')

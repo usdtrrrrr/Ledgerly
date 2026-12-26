@@ -61,15 +61,16 @@ const main = async (): Promise<void> => {
     const recActive = buildRecoveryHistoryRecord({
       id: 'run-a-1', createdAt: '2026-12-22T11:55:00.000Z', parsed, templateSignature: sig,
       engineMode: 'linear', status: 'running', workerCount: 2, shardOffsets: [BigInt(100), BigInt(32800)],
-      testedCount: 132, elapsedMs: 60_000, matchCount: 0,
+      testedCount: 132, elapsedMs: 60_000, matchCount: 0, updatedByDeviceId: 'dev-client-a',
     })
     const activeCopy = { ...recActive, updatedAt: new Date(nowMs - 2 * 60_000).toISOString() }
-    assert.equal(isRunActiveElsewhereRecently(activeCopy, null, nowMs), true)
+    assert.equal(isRunActiveElsewhereRecently(activeCopy, null, nowMs, 'dev-client-b'), true)
+    assert.equal(isRunActiveElsewhereRecently(activeCopy, null, nowMs, 'dev-client-a'), false)
     assert.equal(resolveRunDisplayStatus(activeCopy, null, nowMs).label, 'Running')
     assert.equal(resolveRunDisplayStatus(activeCopy, 'run-a-1', nowMs).label, 'Running here')
 
     const staleCopy = { ...recActive, updatedAt: new Date(nowMs - 6 * 60_000).toISOString() }
-    assert.equal(isRunActiveElsewhereRecently(staleCopy, null, nowMs), false)
+    assert.equal(isRunActiveElsewhereRecently(staleCopy, null, nowMs, 'dev-client-b'), false)
     assert.equal(resolveRunDisplayStatus(staleCopy, null, nowMs).label, 'Stale')
     const loadedByB = await fetchRemoteRecoveryTemplate('run-a-1')
     assert.ok(loadedByB)

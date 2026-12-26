@@ -4,8 +4,8 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { PartialKeyMultiPairPanel } from '@/components/vault/partial-key-multi-pair-panel'
-import { PartialKeyRecoveryPanel } from '@/components/vault/partial-key-recovery-panel'
+import { PartialKeyMultiPairPanel } from '@/components/vault/partial-key-recovery/partial-key-multi-pair-panel'
+import { PartialKeyRecoveryPanel } from '@/components/vault/partial-key-recovery/partial-key-recovery-panel'
 import { readStoredPref, VANITY_AUTO_SAVE_KEY } from '@/lib/autostart-manager'
 import { getVanitySessionWorkerCap, type SessionVanityWorkerLimits } from '@/lib/vanity-perf-mode'
 

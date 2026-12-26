@@ -3,9 +3,9 @@
 
 import React, { useMemo, useState } from 'react'
 import { Eye, EyeOff, Play, RotateCcw, Square, Trash2 } from 'lucide-react'
-import { PartialKeyRecoveryGrid } from '@/components/vault/partial-key-recovery-grid'
-import { PartialKeyStartOffsetControl } from '@/components/vault/partial-key-start-offset-control'
-import { PartialKeyWorkerControl } from '@/components/vault/partial-key-worker-control'
+import { PartialKeyRecoveryGrid } from '@/components/vault/partial-key-recovery/partial-key-recovery-grid'
+import { PartialKeyStartOffsetControl } from '@/components/vault/partial-key-recovery/partial-key-start-offset-control'
+import { PartialKeyWorkerControl } from '@/components/vault/partial-key-recovery/partial-key-worker-control'
 import type { MultiPairDraft, PairPatch } from '@/store/partial-key-coordinator'
 import {
   computeBigIntPercent, detectAndNormalizePubKeyOrTx, normalizeTargetAddressInput,

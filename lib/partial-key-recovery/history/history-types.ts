@@ -56,6 +56,7 @@ export interface RecoveryHistoryRecord {
   readonly bsgsMeta?: RecoveryBsgsMeta
   readonly wrapStartOffset?: string
   readonly maxRepeat?: number | null
+  readonly updatedByDeviceId?: string
   readonly label?: string
   readonly source: RecoveryHistorySource
   readonly createdAt: string

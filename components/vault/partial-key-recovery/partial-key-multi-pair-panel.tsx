@@ -3,7 +3,7 @@
 
 import React from 'react'
 import { Cpu, Layers, Play, Plus, Square } from 'lucide-react'
-import { PartialKeyMultiPairCard } from '@/components/vault/partial-key-multi-pair-card'
+import { PartialKeyMultiPairCard } from '@/components/vault/partial-key-recovery/partial-key-multi-pair-card'
 import { usePartialKeyMultiJobs } from '@/components/vault/use-partial-key-multi-jobs'
 import { detectAndNormalizePubKeyOrTx, normalizeTargetAddressInput, parseKeyTemplate } from '@/lib/partial-key-recovery'
 

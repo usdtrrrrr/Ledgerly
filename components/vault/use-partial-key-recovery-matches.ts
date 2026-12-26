@@ -3,7 +3,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { privateKeyToAddress } from 'viem/accounts'
-import type { PartialKeyMatchItem } from '@/components/vault/partial-key-recovery-match-card'
+import type { PartialKeyMatchItem } from '@/components/vault/partial-key-recovery/partial-key-recovery-match-card'
 import { saveCanonicalWalletRecord } from '@/lib/canonical-wallet-save'
 import type { RecoveryMatchSaveState, RecoveryRecentMatchSnapshot } from '@/lib/partial-key-recovery'
 

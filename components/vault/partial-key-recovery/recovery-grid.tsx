@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import { ClipboardPaste, RotateCcw } from 'lucide-react'
-import { RecoveryCell } from '@/components/vault/recovery-cell'
+import { RecoveryCell } from '@/components/vault/partial-key-recovery/recovery-cell'
 import type { RecoveryCellHint, RecoverySearchMode } from '@/lib/recovery-helpers'
 
 interface RecoveryGridProps {

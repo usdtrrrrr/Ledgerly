@@ -2,7 +2,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { KeyRound } from 'lucide-react'
-import { RecoveryPanel } from '@/components/vault/recovery-panel'
+import { RecoveryPanel } from '@/components/vault/partial-key-recovery/recovery-panel'
 
 export default function RecoverPage(): React.ReactElement {
   return (

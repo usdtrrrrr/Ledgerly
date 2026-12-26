@@ -10,7 +10,8 @@ export interface PartialKeyRecoveryResumeStripProps {
   readonly awaitsTemplatePaste: boolean
   readonly templateSignatureMatches: boolean
   readonly disabled: boolean
-  readonly onResumeNext: (record: RecoveryHistoryRecord) => void
+  readonly activeElsewhere?: boolean
+  readonly onResumeNext: (record: RecoveryHistoryRecord, force?: boolean) => void
   readonly onRestartZero: (record: RecoveryHistoryRecord) => void
   readonly onClearCheckpoint: (recordId: string) => void
 }
@@ -20,6 +21,7 @@ export const PartialKeyRecoveryResumeStrip = ({
   awaitsTemplatePaste,
   templateSignatureMatches,
   disabled,
+  activeElsewhere = false,
   onResumeNext,
   onRestartZero,
   onClearCheckpoint,
@@ -28,7 +30,8 @@ export const PartialKeyRecoveryResumeStrip = ({
   const completed = BigInt(record.evaluatedCount || '0')
   const total = BigInt(record.totalCombinations || '1')
   const percent = computeBigIntPercent(completed, total)
-  const canResume = templateSignatureMatches && !disabled && record.overallNextStartIndex !== null
+  const canResume = templateSignatureMatches && !disabled && !activeElsewhere && record.overallNextStartIndex !== null
+  const canForceResume = activeElsewhere && templateSignatureMatches && !disabled && record.overallNextStartIndex !== null
 
   return (
     <section
@@ -57,6 +60,11 @@ export const PartialKeyRecoveryResumeStrip = ({
               Template unavailable from server for this checkpoint (signature {record.templateSignature.slice(0, 8)}…). Paste the matching 64-hex template above to unlock Resume Next.
             </p>
           )}
+          {activeElsewhere && (
+            <p role="alert" className="text-[11px] font-mono text-amber-300">
+              Updated on another device within 5m. Force Resume may overwrite another device&apos;s progress on this run.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -69,6 +77,17 @@ export const PartialKeyRecoveryResumeStrip = ({
             <Play className="w-3.5 h-3.5" />
             <span>Resume Next</span>
           </button>
+          {activeElsewhere && (
+            <button
+              type="button"
+              disabled={!canForceResume}
+              onClick={() => onResumeNext(record, true)}
+              className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-100 bg-amber-950/60 border border-amber-500/50 hover:bg-amber-900/60 disabled:opacity-40 rounded-md cursor-pointer whitespace-nowrap transition-colors"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>Force Resume</span>
+            </button>
+          )}
           <button
             type="button"
             disabled={disabled || !templateSignatureMatches}
