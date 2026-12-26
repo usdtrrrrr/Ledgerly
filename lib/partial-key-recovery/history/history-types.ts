@@ -54,6 +54,8 @@ export interface RecoveryHistoryRecord {
   readonly targetTxHash?: string
   readonly kangarooMeta?: RecoveryKangarooMeta
   readonly bsgsMeta?: RecoveryBsgsMeta
+  readonly wrapStartOffset?: string
+  readonly maxRepeat?: number | null
   readonly label?: string
   readonly source: RecoveryHistorySource
   readonly createdAt: string

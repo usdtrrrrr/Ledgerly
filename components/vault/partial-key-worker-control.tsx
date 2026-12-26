@@ -121,7 +121,7 @@ export const PartialKeyWorkerControl = ({
           <Plus className="w-3.5 h-3.5" />
         </button>
         <span className="text-slate-300 whitespace-nowrap">
-          {current} {current === 1 ? 'shard' : 'shards'}
+          {current} {current === 1 ? 'core' : 'cores'} · {current} {current === 1 ? 'shard' : 'shards'}
         </span>
       </div>
     </div>

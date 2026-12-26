@@ -1,7 +1,9 @@
 // lib/partial-key-recovery/worker-runner.ts — Core batched-affine worker search loop for tests and fallback execution
 import { createTemplateBatchStepper } from './batch-stepper'
+import { stepLogicalSlice } from './step-logical'
 import { indexToFillIn } from '../../enumerator'
 import { parseKeyTemplate } from '../../key-template'
+import { normalizeStartOffset } from '../../sharding'
 import { normalizeTargetAddressInput } from '../../target-normalizer'
 import type {
   PartialKeyRecoveryLogSample,
@@ -22,14 +24,15 @@ export const runPartialKeyRecoverySearch = (
     return
   }
 
-  const { shard, startOffset, targetAddress, matchAddresses } = payload
+  const { shard, startOffset, targetAddress, matchAddresses, maxRepeat, wrapStartOffset } = payload
   const addrCheck = normalizeTargetAddressInput(targetAddress ?? '')
   if (!addrCheck.isValid) {
     postMessageFn({ type: 'error', message: addrCheck.error ?? 'Invalid target address' })
     return
   }
   const normalizedTarget = addrCheck.kind === 'address' ? addrCheck.normalized : undefined
-  const stepper = createTemplateBatchStepper(parsed, normalizedTarget, matchAddresses)
+  const stepper = createTemplateBatchStepper(parsed, normalizedTarget, matchAddresses, maxRepeat)
+  const shift = normalizeStartOffset(wrapStartOffset, parsed.totalCombinations)
 
   let currentOffset = startOffset >= shard.startIndex && startOffset <= shard.endIndex ? startOffset : shard.startIndex
   let testedCount = 0
@@ -57,7 +60,7 @@ export const runPartialKeyRecoverySearch = (
 
   while (currentOffset < shard.endIndex) {
     let emittedStopMatch = false
-    const res = stepper.stepSlice(currentOffset, shard.endIndex, BATCH_SIZE, (hit) => {
+    const res = stepLogicalSlice(stepper.stepSlice, currentOffset, shard.endIndex, BATCH_SIZE, shift, parsed.totalCombinations, (hit) => {
       testedCount += 1
       emittedStopMatch = Boolean(normalizedTarget)
       postMessageFn({

@@ -1,47 +1,40 @@
-// components/vault/partial-key-multi-pair-card.tsx — Pair card with index-matched label, enabled/disabled Start distinction, running state, and worker control
+// components/vault/partial-key-multi-pair-card.tsx — Pair card with 64-slot grid, start-offset control, enabled/disabled Start distinction, and worker control
 'use client'
 
 import React, { useMemo, useState } from 'react'
 import { Eye, EyeOff, Play, RotateCcw, Square, Trash2 } from 'lucide-react'
+import { PartialKeyRecoveryGrid } from '@/components/vault/partial-key-recovery-grid'
+import { PartialKeyStartOffsetControl } from '@/components/vault/partial-key-start-offset-control'
 import { PartialKeyWorkerControl } from '@/components/vault/partial-key-worker-control'
-import type { MultiPairDraft } from '@/components/vault/use-partial-key-multi-jobs'
+import type { MultiPairDraft, PairPatch } from '@/store/partial-key-coordinator'
 import {
   computeBigIntPercent, detectAndNormalizePubKeyOrTx, normalizeTargetAddressInput,
   parseKeyTemplate, type MultiJobState, type MultiJobStatus,
 } from '@/lib/partial-key-recovery'
 
 export interface PartialKeyMultiPairCardProps {
-  readonly pair: MultiPairDraft
-  readonly index?: number
-  readonly maxWorkers?: number
-  readonly state?: MultiJobState
-  readonly hasCheckpoint: boolean
-  readonly canRemove: boolean
-  readonly ownWalletCount?: number
-  readonly onUpdate: (id: string, patch: Partial<Pick<MultiPairDraft, 'template' | 'target' | 'granularity' | 'workerCount'>>) => void
-  readonly onStart: (id: string) => void
-  readonly onStop: (id: string) => void
-  readonly onResume: (id: string) => void
-  readonly onRemove: (id: string) => void
+  readonly pair: MultiPairDraft; readonly index?: number; readonly maxWorkers?: number; readonly state?: MultiJobState
+  readonly hasCheckpoint: boolean; readonly canRemove: boolean; readonly ownWalletCount?: number
+  readonly onUpdate: (id: string, patch: PairPatch) => void
+  readonly onStart: (id: string) => void; readonly onStop: (id: string) => void
+  readonly onResume: (id: string) => void; readonly onRemove: (id: string) => void
 }
 
 const BADGE_CLASS: Record<MultiJobStatus | 'idle', string> = {
   idle: 'border-slate-700 bg-slate-900 text-slate-400',
   queued: 'border-amber-500/60 bg-amber-950/60 text-amber-200 font-semibold',
   running: 'border-sky-400/70 bg-sky-950/70 text-sky-200 font-semibold',
+  paused: 'border-amber-400/60 bg-amber-950/50 text-amber-200 font-semibold',
   stopped: 'border-slate-600 bg-slate-900 text-slate-300',
   finished: 'border-emerald-500/50 bg-emerald-950/40 text-emerald-300',
   matched: 'border-emerald-400 bg-emerald-950/70 text-emerald-200 font-semibold',
   error: 'border-rose-500/50 bg-rose-950/50 text-rose-300',
 }
 const CARD_CLASS: Record<MultiJobStatus | 'idle', string> = {
-  idle: 'border-slate-800 bg-slate-900/60',
-  queued: 'border-amber-500/50 bg-amber-950/15',
-  running: 'border-sky-500/60 bg-sky-950/20',
-  stopped: 'border-slate-800 bg-slate-900/60',
-  finished: 'border-slate-800 bg-slate-900/60',
-  matched: 'border-emerald-500/50 bg-emerald-950/20',
-  error: 'border-rose-500/50 bg-rose-950/20',
+  idle: 'border-slate-800 bg-slate-900/60', queued: 'border-amber-500/50 bg-amber-950/15',
+  running: 'border-sky-500/60 bg-sky-950/20', paused: 'border-amber-500/40 bg-amber-950/10',
+  stopped: 'border-slate-800 bg-slate-900/60', finished: 'border-slate-800 bg-slate-900/60',
+  matched: 'border-emerald-500/50 bg-emerald-950/20', error: 'border-rose-500/50 bg-rose-950/20',
 }
 const START_BASE = 'inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] font-semibold rounded border focus:outline-none focus-visible:outline-none'
 const IDLE_START_ENABLED = `${START_BASE} border-sky-400 bg-sky-500 text-slate-950 cursor-pointer`
@@ -55,19 +48,15 @@ export const PartialKeyMultiPairCard = ({
   const parsed = useMemo(() => parseKeyTemplate(pair.template, pair.granularity), [pair.template, pair.granularity])
   const targetCheck = useMemo(() => {
     const t = pair.target.trim()
-    if (!t) {
-      const label = ownWalletCount > 0 ? `Optional (${ownWalletCount} own wallet${ownWalletCount === 1 ? '' : 's'})` : 'Optional (scan only)'
-      return { ok: true, label, error: '' }
-    }
-    const addr = normalizeTargetAddressInput(t)
+    if (!t) return { ok: true, label: ownWalletCount > 0 ? `Optional (${ownWalletCount} own wallet${ownWalletCount === 1 ? '' : 's'})` : 'Optional (scan only)', error: '' }
+    const addr = normalizeTargetAddressInput(t), sec = detectAndNormalizePubKeyOrTx(t)
     if (addr.isValid && addr.kind === 'address') return { ok: true, label: 'EVM Address', error: '' }
-    const sec = detectAndNormalizePubKeyOrTx(t)
     if (sec.isValid && sec.kind === 'public-key') return { ok: true, label: 'Public Key', error: '' }
     return { ok: false, label: 'Invalid', error: addr.error ?? sec.error ?? 'Enter EVM address or public key' }
   }, [pair.target, ownWalletCount])
 
   const status: MultiJobStatus | 'idle' = state?.status ?? 'idle'
-  const isRunning = status === 'running' || status === 'queued'
+  const isRunning = status === 'running' || status === 'queued' || status === 'paused'
   const canStart = parsed.isValid && targetCheck.ok
   const totalBig = state?.totalCombinations ? BigInt(state.totalCombinations) : parsed.totalCombinations
   const progressPct = computeBigIntPercent(BigInt(state?.testedCount ?? 0), totalBig)
@@ -108,11 +97,16 @@ export const PartialKeyMultiPairCard = ({
           )}
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-        <input
-          type="text" value={pair.template} disabled={isRunning} onChange={(e) => onUpdate(pair.id, { template: e.target.value })}
-          placeholder="64-hex key template with _ blanks" aria-label={`${displayLabel} template`}
-          className="w-full min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded bg-slate-950 border border-slate-800 text-base md:text-xs font-mono text-slate-100 placeholder-slate-500"
+      <div className="space-y-2">
+        <PartialKeyRecoveryGrid
+          template={pair.template} granularity={pair.granularity} disabled={isRunning} error={parsed.error}
+          ariaLabel={`${displayLabel} template`} idPrefix={`pkr-pair-${pair.id}`} compact
+          onChangeTemplate={(template) => onUpdate(pair.id, { template })}
+        />
+        <PartialKeyStartOffsetControl
+          compact value={pair.wrapStartOffset ?? '0'} totalCombinations={parsed.totalCombinations}
+          disabled={isRunning} ariaLabel={`${displayLabel} start offset`}
+          onChange={(wrapStartOffset) => onUpdate(pair.id, { wrapStartOffset })}
         />
         <div className="space-y-1">
           <input

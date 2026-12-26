@@ -89,35 +89,23 @@ export const doesResumeSignatureMatch = (
   )
 
 export const buildHookSnapshotRecord = (input: {
-  readonly id: string | null
-  readonly parsed: ParsedKeyTemplate
-  readonly templateSig: string
-  readonly nextStatus: RecoveryHistoryStatus
-  readonly testedTotal: number
-  readonly runState: HookSnapshotSource
-  readonly addrNormalized: string
-  readonly pubNormalized: string
-  readonly secondaryCheck: NormalizedTargetResult
+  readonly id: string | null; readonly parsed: ParsedKeyTemplate; readonly templateSig: string
+  readonly nextStatus: RecoveryHistoryStatus; readonly testedTotal: number; readonly runState: HookSnapshotSource
+  readonly addrNormalized: string; readonly pubNormalized: string; readonly secondaryCheck: NormalizedTargetResult
+  readonly wrapStartOffset?: string; readonly maxRepeat?: number | null
 }): RecoveryHistoryRecord | null => {
   if (!input.id || !input.parsed.isValid || !input.templateSig) return null
   const { runState } = input
   return buildRecoveryHistoryRecord({
-    id: input.id,
-    createdAt: runState.runCreatedAt || nowVietnamIsoString(),
-    parsed: input.parsed,
-    templateSignature: input.templateSig,
-    engineMode: runState.runEngine,
-    status: input.nextStatus,
-    workerCount: runState.runWorkerCount,
-    shardOffsets: runState.shardOffsets,
-    testedCount: input.testedTotal,
-    elapsedMs: Math.max(0, Date.now() - runState.runStartMs),
-    matchCount: runState.runMatchCount,
-    targetAddress: input.addrNormalized || undefined,
-    targetPublicKey: input.pubNormalized || undefined,
+    id: input.id, createdAt: runState.runCreatedAt || nowVietnamIsoString(), parsed: input.parsed,
+    templateSignature: input.templateSig, engineMode: runState.runEngine, status: input.nextStatus,
+    workerCount: runState.runWorkerCount, shardOffsets: runState.shardOffsets, testedCount: input.testedTotal,
+    elapsedMs: Math.max(0, Date.now() - runState.runStartMs), matchCount: runState.runMatchCount,
+    targetAddress: input.addrNormalized || undefined, targetPublicKey: input.pubNormalized || undefined,
     targetTxHash: input.secondaryCheck.kind === 'tx-hash' ? input.secondaryCheck.normalized : undefined,
     kangarooMeta: runState.runEngine === 'kangaroo' ? runState.kangarooMeta : undefined,
     bsgsMeta: runState.runEngine === 'bsgs' ? runState.bsgsMeta : undefined,
+    wrapStartOffset: input.wrapStartOffset, maxRepeat: input.maxRepeat,
   })
 }
 

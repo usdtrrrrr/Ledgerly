@@ -35,6 +35,7 @@ export type {
 } from './worker-types'
 
 export {
+  normalizePastedKeyTemplate,
   parseKeyTemplate,
   sanitizeKeyTemplateInput,
 } from './key-template'
@@ -48,15 +49,30 @@ export {
 } from './enumerator'
 
 export {
+  computePercentFromStartOffset,
+  computeStartOffsetFromPercent,
   createRecoveryShards,
   findShardForIndex,
+  mapLogicalSliceToPhysical,
+  mapLogicalToPhysicalIndex,
+  normalizeStartOffset,
+  type PhysicalIndexSlice,
 } from './sharding'
 
 export {
   advanceRecoveryCursor,
   createRecoveryCursor,
   getNextKeyIndex,
+  getNextPhysicalKeyIndex,
 } from './cursor'
+
+export {
+  doesBlankFillExceedMaxRepeat,
+  indexExceedsMaxRepeat,
+  normalizePkrMaxRepeat,
+  PKR_MAX_REPEAT_VALUES,
+  type PkrMaxRepeat,
+} from './repeat-filter'
 
 export {
   computeSpeedEstimate,

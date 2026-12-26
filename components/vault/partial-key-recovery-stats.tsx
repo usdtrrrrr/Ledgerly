@@ -3,54 +3,62 @@
 
 import React from 'react'
 import { AlertTriangle } from 'lucide-react'
-import type { KeyGranularity, KeyRecoverySpeedEstimate, ParsedKeyTemplate } from '@/lib/partial-key-recovery'
+import { PKR_MAX_REPEAT_VALUES, type KeyGranularity, type KeyRecoverySpeedEstimate, type ParsedKeyTemplate, type PkrMaxRepeat } from '@/lib/partial-key-recovery'
 
 export interface PartialKeyRecoveryStatsProps {
   granularity: KeyGranularity
+  maxRepeat?: PkrMaxRepeat | null
   disabled?: boolean
   onGranularityChange: (g: KeyGranularity) => void
+  onMaxRepeatChange?: (next: PkrMaxRepeat | null) => void
   parsed: ParsedKeyTemplate
   estimate: KeyRecoverySpeedEstimate | null
 }
 
 export const PartialKeyRecoveryStats = ({
   granularity,
+  maxRepeat = null,
   disabled = false,
   onGranularityChange,
+  onMaxRepeatChange,
   parsed,
   estimate,
 }: PartialKeyRecoveryStatsProps): React.ReactElement => {
+  const pillCls = (active: boolean): string =>
+    `flex-1 min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded text-xs transition-colors cursor-pointer disabled:opacity-50 ${
+      active ? 'bg-sky-400 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'
+    }`
+
   return (
     <div className="space-y-2.5 text-xs">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 flex flex-col gap-1.5">
           <span className="text-[11px] text-slate-400">Granularity</span>
           <div className="inline-flex rounded-md border border-slate-800 bg-slate-950 p-0.5 gap-1">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onGranularityChange('nibble')}
-              className={`flex-1 min-h-[44px] px-3 py-1 rounded text-xs transition-colors cursor-pointer disabled:opacity-50 ${
-                granularity === 'nibble'
-                  ? 'bg-sky-400 text-slate-950 font-semibold'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
+            <button type="button" disabled={disabled} onClick={() => onGranularityChange('nibble')} className={pillCls(granularity === 'nibble')}>
               Nibble (16)
             </button>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onGranularityChange('byte')}
-              className={`flex-1 min-h-[44px] px-3 py-1 rounded text-xs transition-colors cursor-pointer disabled:opacity-50 ${
-                granularity === 'byte'
-                  ? 'bg-sky-400 text-slate-950 font-semibold'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
+            <button type="button" disabled={disabled} onClick={() => onGranularityChange('byte')} className={pillCls(granularity === 'byte')}>
               Byte (256)
             </button>
           </div>
+        </div>
+
+        <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 flex flex-col gap-1.5">
+          <span className="text-[11px] text-slate-400">Max repeat (blank positions)</span>
+          <div role="group" aria-label="Max repeat filter" className="inline-flex rounded-md border border-slate-800 bg-slate-950 p-0.5 gap-0.5">
+            <button type="button" disabled={disabled} onClick={() => onMaxRepeatChange?.(null)} className={pillCls(maxRepeat === null)}>
+              Off
+            </button>
+            {PKR_MAX_REPEAT_VALUES.map((n) => (
+              <button key={n} type="button" disabled={disabled} onClick={() => onMaxRepeatChange?.(n)} className={pillCls(maxRepeat === n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <p className="text-[10px] text-amber-300/90 leading-snug">
+            Assumes the real key has no run of more than {maxRepeat ?? 'N'} identical hex chars in blank positions.
+          </p>
         </div>
 
         <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 flex flex-col justify-between">

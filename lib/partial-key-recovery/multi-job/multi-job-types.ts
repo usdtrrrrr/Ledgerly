@@ -6,7 +6,7 @@ import type { RecoveryEngineMode, ShardRangeCheckpoint } from '../history/histor
 import type { KeyGranularity, KeyRecoveryShard } from '../recovery-types'
 import { createRecoveryShards } from '../sharding'
 
-export type MultiJobStatus = 'queued' | 'running' | 'stopped' | 'finished' | 'matched' | 'error'
+export type MultiJobStatus = 'queued' | 'running' | 'paused' | 'stopped' | 'finished' | 'matched' | 'error'
 
 export interface MultiJobDefinition {
   readonly id: string
@@ -17,6 +17,8 @@ export interface MultiJobDefinition {
   readonly targetPublicKey?: string
   readonly matchAddresses?: readonly string[]
   readonly savedShards?: readonly ShardRangeCheckpoint[]
+  readonly maxRepeat?: number | null
+  readonly wrapStartOffset?: string
 }
 
 export interface MultiJobCheckpoint {
@@ -25,6 +27,7 @@ export interface MultiJobCheckpoint {
   readonly shards: readonly ShardRangeCheckpoint[]
   readonly testedCount: number
   readonly status: MultiJobStatus
+  readonly wrapStartOffset?: string
 }
 
 export interface MultiJobMatch {
@@ -57,7 +60,46 @@ export interface MultiJobCoordinatorOptions {
   readonly onMatch?: (match: MultiJobMatch) => void
   readonly onJobDone?: (state: MultiJobState) => void
   readonly onAllDone?: (states: readonly MultiJobState[]) => void
+  readonly onProgress?: (
+    jobId: string,
+    shardIndex: number,
+    tested: number,
+    offset: bigint,
+    rate: number,
+    latestSample?: { readonly address: string; readonly offset: string; readonly timeMs: number; readonly fillIn?: string },
+  ) => void
+  readonly onBsgsProgress?: (jobId: string, progress: { readonly phase: 'baby' | 'giant'; readonly babyStepsBuilt: number; readonly babyStepsTotal: number; readonly giantStepsDone: number; readonly maxGiantSteps: number; readonly ratePerSec: number; readonly elapsedMs: number; readonly estMemoryKb: number }) => void
+  readonly onKangarooProgress?: (jobId: string, totalJumps: number, ratePerSec: number, dpCount: number) => void
+  readonly onJobStart?: (jobId: string, shards: readonly KeyRecoveryShard[], engineMode: RecoveryEngineMode, offsets: readonly bigint[]) => void
 }
+
+export const createInitialJobState = (job: MultiJobDefinition, totalCombinations: string): MultiJobState => ({
+  id: job.id,
+  status: 'queued',
+  engineMode: 'linear',
+  workerCount: job.savedShards?.length ? job.savedShards.length : 0,
+  testedCount: 0,
+  totalCombinations,
+  offsets: [],
+  match: null,
+  error: null,
+})
+
+export const createCheckpointPayload = (
+  jobId: string,
+  shards: readonly KeyRecoveryShard[],
+  offsets: readonly bigint[],
+  testedCount: number,
+  status: MultiJobStatus,
+  wrapStartOffset?: string,
+): MultiJobCheckpoint => ({
+  jobId,
+  workerCount: shards.length || 1,
+  shards: buildShardCheckpoints(shards, offsets),
+  testedCount,
+  status,
+  ...(wrapStartOffset && wrapStartOffset !== '0' ? { wrapStartOffset } : {}),
+})
 
 export const getDefaultWorkerBudget = (hardwareConcurrency?: number): number => {
   if (hardwareConcurrency === undefined) {

@@ -28,6 +28,8 @@ export interface BuildHistoryRecordInput {
   readonly targetTxHash?: string
   readonly kangarooMeta?: RecoveryKangarooMeta
   readonly bsgsMeta?: RecoveryBsgsMeta
+  readonly wrapStartOffset?: string
+  readonly maxRepeat?: number | null
 }
 
 export const buildRecoveryHistoryRecord = (input: BuildHistoryRecordInput): RecoveryHistoryRecord => {
@@ -60,6 +62,8 @@ export const buildRecoveryHistoryRecord = (input: BuildHistoryRecordInput): Reco
     ...(normTx.kind === 'tx-hash' ? { targetTxHash: normTx.normalized } : {}),
     ...(input.kangarooMeta ? { kangarooMeta: input.kangarooMeta } : {}),
     ...(input.bsgsMeta ? { bsgsMeta: input.bsgsMeta } : {}),
+    ...(input.wrapStartOffset && input.wrapStartOffset !== '0' ? { wrapStartOffset: input.wrapStartOffset } : {}),
+    ...(input.maxRepeat === 1 || input.maxRepeat === 2 || input.maxRepeat === 3 || input.maxRepeat === 4 ? { maxRepeat: input.maxRepeat } : {}),
     source: 'local',
     createdAt: input.createdAt,
     updatedAt: nowIso,

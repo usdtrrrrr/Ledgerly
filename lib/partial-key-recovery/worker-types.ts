@@ -6,6 +6,8 @@ export interface PartialKeyRecoveryWorkerStartPayload {
   readonly granularity: KeyGranularity
   readonly shard: KeyRecoveryShard
   readonly startOffset: bigint
+  readonly wrapStartOffset?: bigint
+  readonly maxRepeat?: number | null
   readonly targetAddress?: string
   readonly matchAddresses?: readonly string[]
   readonly chainFamily?: 'evm' | 'secp256k1'

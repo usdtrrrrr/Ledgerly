@@ -62,7 +62,9 @@ export const setupHappyDomEnv = (viewport = { width: 390, height: 844 }): DomEnv
 
 export const triggerReactInputChange = (el: HTMLElement, value: string): void => {
   const winRef = globalThis.window
-  const proto = el instanceof globalThis.HTMLSelectElement ? winRef.HTMLSelectElement.prototype : winRef.HTMLInputElement.prototype
+  const proto = el instanceof globalThis.HTMLSelectElement ? winRef.HTMLSelectElement.prototype
+    : el instanceof globalThis.HTMLTextAreaElement ? winRef.HTMLTextAreaElement.prototype
+    : winRef.HTMLInputElement.prototype
   const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
   if (setter) setter.call(el, value)
   else Reflect.set(el, 'value', value)

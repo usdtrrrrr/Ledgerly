@@ -113,6 +113,9 @@ export const sanitizeRecoveryHistoryRecord = (raw: unknown, defaultSource: Recov
   const targetTxHash = sanitizeNormalizedField(safe.targetTxHash, 66, 'tx-hash', normalizeTxHashInput)
   const label = sanitizeOptionalString(safe.label, 80)
   const kangarooMeta = sanitizeKangarooMeta(safe.kangarooMeta), bsgsMeta = sanitizeBsgsMeta(safe.bsgsMeta)
+  const wrapBig = parseBigIntString(safe.wrapStartOffset)
+  const wrapStartOffset = wrapBig !== null && wrapBig > ZERO ? wrapBig.toString() : undefined
+  const maxRepeat = safe.maxRepeat === 1 || safe.maxRepeat === 2 || safe.maxRepeat === 3 || safe.maxRepeat === 4 ? safe.maxRepeat : undefined
   const updatedAt = typeof safe.updatedAt === 'string' && !Number.isNaN(Date.parse(safe.updatedAt)) ? toVietnamIsoString(safe.updatedAt) : toVietnamIsoString()
   const createdAt = typeof safe.createdAt === 'string' && !Number.isNaN(Date.parse(safe.createdAt)) ? toVietnamIsoString(safe.createdAt) : updatedAt
 
@@ -124,6 +127,7 @@ export const sanitizeRecoveryHistoryRecord = (raw: unknown, defaultSource: Recov
     matchCount: clampNumber(safe.matchCount, 0, 100_000, 0), source, createdAt, updatedAt,
     ...(targetAddress ? { targetAddress } : {}), ...(targetPublicKey ? { targetPublicKey } : {}), ...(targetTxHash ? { targetTxHash } : {}),
     ...(kangarooMeta ? { kangarooMeta } : {}), ...(bsgsMeta ? { bsgsMeta } : {}), ...(label ? { label } : {}),
+    ...(wrapStartOffset ? { wrapStartOffset } : {}), ...(maxRepeat !== undefined ? { maxRepeat } : {}),
   }
 }
 
@@ -141,5 +145,7 @@ export const toRemoteSyncPayload = (record: RecoveryHistoryRecord): Record<strin
   ...(record.targetTxHash ? { targetTxHash: record.targetTxHash } : {}),
   ...(record.kangarooMeta ? { kangarooMeta: record.kangarooMeta } : {}),
   ...(record.bsgsMeta ? { bsgsMeta: record.bsgsMeta } : {}),
+  ...(record.wrapStartOffset ? { wrapStartOffset: record.wrapStartOffset } : {}),
+  ...(record.maxRepeat !== undefined && record.maxRepeat !== null ? { maxRepeat: record.maxRepeat } : {}),
   ...(record.label ? { label: record.label } : {}),
 })

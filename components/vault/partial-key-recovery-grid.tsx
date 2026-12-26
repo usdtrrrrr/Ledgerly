@@ -3,7 +3,7 @@
 
 import React, { useMemo, useRef, useState } from 'react'
 import { PartialKeyRecoverySlotEditor } from '@/components/vault/partial-key-recovery-slot-editor'
-import { sanitizeKeyTemplateInput, type KeyGranularity } from '@/lib/partial-key-recovery'
+import { normalizePastedKeyTemplate, sanitizeKeyTemplateInput, type KeyGranularity } from '@/lib/partial-key-recovery'
 
 const SAMPLE_TEMPLATE = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab____'
 
@@ -13,23 +13,33 @@ export interface PartialKeyRecoveryGridProps {
   disabled?: boolean
   error?: string | null
   onChangeTemplate: (nextTemplate: string) => void
+  idPrefix?: string
+  ariaLabel?: string
+  compact?: boolean
 }
 
 const padTo64 = (raw: string): string[] => {
   const clean = sanitizeKeyTemplateInput(raw)
   return Array.from({ length: 64 }, (_, i) => {
     const ch = clean[i]
-    if (!ch || ch === '_' || ch === '?') return '_'
+    if (!ch || ch === '_' || ch === '?' || ch === '*' || ch === ' ') return '_'
     return /^[0-9a-fA-F]$/.test(ch) ? ch.toLowerCase() : '_'
   })
 }
 
 export const PartialKeyRecoveryGrid = ({
-  template, granularity, disabled = false, error, onChangeTemplate,
+  template, granularity, disabled = false, error, onChangeTemplate, idPrefix, ariaLabel, compact = false,
 }: PartialKeyRecoveryGridProps): React.ReactElement => {
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
   const lastHexRef = useRef<Record<number, string>>({})
   const slots = useMemo(() => padTo64(template), [template])
+  const inputId = idPrefix ? `${idPrefix}-template-input` : 'pkr-template-input'
+
+  const handleTemplateChange = (raw: string): void => {
+    if (disabled) return
+    if (!raw.trim()) { onChangeTemplate(''); return }
+    onChangeTemplate(normalizePastedKeyTemplate(raw))
+  }
 
   const handleToggleSlot = (idx: number): void => {
     if (disabled) return
@@ -67,36 +77,34 @@ export const PartialKeyRecoveryGrid = ({
     const next = [...slots]
     if (clean === '_' || clean === '?') {
       if (next[idx] && next[idx] !== '_') lastHexRef.current[idx] = next[idx]
-      next[idx] = '_'
-      onChangeTemplate(next.join(''))
-      return
+      next[idx] = '_'; onChangeTemplate(next.join('')); return
     }
     if (/^[0-9a-f]$/.test(clean)) {
-      lastHexRef.current[idx] = clean
-      next[idx] = clean
-      onChangeTemplate(next.join(''))
+      lastHexRef.current[idx] = clean; next[idx] = clean; onChangeTemplate(next.join(''))
     }
   }
 
   return (
     <div className="space-y-2.5 p-3 rounded-lg border border-slate-800 bg-slate-900/50">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor="pkr-template-input" className="text-xs font-medium text-slate-200">
+        <label htmlFor={inputId} className="text-xs font-medium text-slate-200">
           64-Hex Private Key Template (paste string or tap grid slots below)
         </label>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" disabled={disabled} onClick={() => { onChangeTemplate(SAMPLE_TEMPLATE); setSelectedSlot(null) }} className="min-h-[44px] sm:min-h-[32px] px-3 py-1 text-xs font-medium text-sky-300 bg-slate-950 border border-slate-800 hover:border-sky-500/50 rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap">
-            Load sample
-          </button>
-          <button type="button" disabled={disabled} onClick={() => { onChangeTemplate(slots.map((c) => (c === '_' ? '0' : c)).join('')); setSelectedSlot(null) }} className="min-h-[44px] sm:min-h-[32px] px-3 py-1 text-xs font-medium text-slate-300 bg-slate-950 border border-slate-800 hover:border-slate-600 rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap">
-            Fill blanks (0)
-          </button>
+          <button type="button" disabled={disabled} onClick={() => { onChangeTemplate(SAMPLE_TEMPLATE); setSelectedSlot(null) }} className="min-h-[44px] sm:min-h-[32px] px-3 py-1 text-xs font-medium text-sky-300 bg-slate-950 border border-slate-800 hover:border-sky-500/50 rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap">Load sample</button>
+          <button type="button" disabled={disabled} onClick={() => { onChangeTemplate(slots.map((c) => (c === '_' ? '0' : c)).join('')); setSelectedSlot(null) }} className="min-h-[44px] sm:min-h-[32px] px-3 py-1 text-xs font-medium text-slate-300 bg-slate-950 border border-slate-800 hover:border-slate-600 rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap">Fill blanks (0)</button>
         </div>
       </div>
 
       <textarea
-        id="pkr-template-input" rows={2} disabled={disabled} value={template} onChange={(e) => onChangeTemplate(e.target.value)}
-        placeholder="Paste 64 hex characters using _ or ? for unknown blanks (optional 0x prefix stripped)"
+        id={inputId} rows={compact ? 1 : 2} disabled={disabled} value={template}
+        aria-label={ariaLabel ?? '64-Hex Private Key Template'}
+        onChange={(e) => handleTemplateChange(e.target.value)}
+        onPaste={(e) => {
+          const txt = e.clipboardData.getData('text')
+          if (txt && !disabled) { e.preventDefault(); handleTemplateChange(txt) }
+        }}
+        placeholder="Paste 64 hex characters using _, *, ?, or space for blanks (shorter pastes auto-pad with trailing _)"
         className="w-full min-h-[44px] bg-slate-950 border border-slate-800 rounded-md px-3 py-2 text-base font-mono text-slate-100 focus:outline-none focus:border-sky-500 break-all disabled:opacity-50"
       />
       {error && <p role="alert" className="text-xs font-mono text-rose-400">{error}</p>}

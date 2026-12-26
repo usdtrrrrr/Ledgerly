@@ -57,7 +57,7 @@ const EMPTY_COMPILED_EXCLUSIONS: CompiledVanityExclusions = {
   matches: (): boolean => false,
 }
 
-const hasExcessiveHexRepeat = (body: string, maxRepeat: number): boolean => {
+export const hasExcessiveHexRepeat = (body: string, maxRepeat: number): boolean => {
   if (body.length <= maxRepeat) return false
   let runLen = 1
   for (let i = 1; i < body.length; i += 1) {

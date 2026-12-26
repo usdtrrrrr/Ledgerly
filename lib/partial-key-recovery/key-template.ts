@@ -2,7 +2,7 @@
 import type { BlankSlot, KeyGranularity, ParsedKeyTemplate } from './recovery-types'
 
 const HEX_CHARS = new Set('0123456789abcdefABCDEF')
-const BLANK_CHARS = new Set('_?')
+const BLANK_CHARS = new Set('_?* ')
 const EXACT_KEY_LENGTH = 64
 const ZERO_BIGINT = BigInt(0)
 const ONE_BIGINT = BigInt(1)
@@ -15,6 +15,26 @@ export const sanitizeKeyTemplateInput = (input: string): string => {
     return trimmed.slice(2).trim()
   }
   return trimmed
+}
+
+export const normalizePastedKeyTemplate = (input: string): string => {
+  const raw = sanitizeKeyTemplateInput(input)
+  if (!raw) return ''
+  const chars: string[] = []
+  for (let i = 0; i < raw.length && chars.length < EXACT_KEY_LENGTH; i += 1) {
+    const ch = raw[i]
+    if (BLANK_CHARS.has(ch)) {
+      chars.push('_')
+    } else if (HEX_CHARS.has(ch)) {
+      chars.push(ch.toLowerCase())
+    } else {
+      chars.push(ch)
+    }
+  }
+  while (chars.length < EXACT_KEY_LENGTH) {
+    chars.push('_')
+  }
+  return chars.join('')
 }
 
 export const parseKeyTemplate = (

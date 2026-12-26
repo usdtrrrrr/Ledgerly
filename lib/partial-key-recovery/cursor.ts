@@ -1,5 +1,6 @@
 // lib/partial-key-recovery/cursor.ts — Resumable cursor tracking progress within a shard from an exact saved offset
 import type { KeyRecoveryCursor, KeyRecoveryShard } from './recovery-types'
+import { mapLogicalToPhysicalIndex } from './sharding'
 
 const ONE_BIGINT = BigInt(1)
 
@@ -59,4 +60,14 @@ export const getNextKeyIndex = (cursor: KeyRecoveryCursor): bigint | null => {
     return null
   }
   return cursor.currentOffset
+}
+
+export const getNextPhysicalKeyIndex = (
+  cursor: KeyRecoveryCursor,
+  wrapOffset: bigint,
+  totalCombinations: bigint,
+): bigint | null => {
+  const logical = getNextKeyIndex(cursor)
+  if (logical === null) return null
+  return mapLogicalToPhysicalIndex(logical, wrapOffset, totalCombinations)
 }

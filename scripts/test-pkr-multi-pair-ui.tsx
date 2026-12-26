@@ -90,12 +90,46 @@ const run = async (): Promise<void> => {
     assert.equal(wInput2.value, '2')
     console.log('PASS per-pair worker control: defaults to hardwareConcurrency-1 (4), accepts 2w')
 
-    // 4. Optional target + invalid target validation + running/queued state distinction
-    const tpl1 = host.querySelector('input[aria-label="Pair #1 template"]') as HTMLInputElement
+    // 4. 64-slot grid: auto-pad shorter pastes with trailing _, normalize *, ?, space markers, and tap-to-toggle
+    const tpl1 = host.querySelector('[aria-label="Pair #1 template"]') as HTMLTextAreaElement
     const tgt1 = host.querySelector('input[aria-label="Pair #1 target"]') as HTMLInputElement
-    const tpl2 = host.querySelector('input[aria-label="Pair #2 template"]') as HTMLInputElement
+    const tpl2 = host.querySelector('[aria-label="Pair #2 template"]') as HTMLTextAreaElement
     const tgt2 = host.querySelector('input[aria-label="Pair #2 target"]') as HTMLInputElement
-    const tpl3 = host.querySelector('input[aria-label="Pair #3 template"]') as HTMLInputElement
+    const tpl3 = host.querySelector('[aria-label="Pair #3 template"]') as HTMLTextAreaElement
+    assert.ok(tpl1 instanceof HTMLTextAreaElement, 'Pair #1 template must be a textarea rendered by 64-slot grid')
+
+    // Test shorter paste auto-pads with trailing _ to 64 chars
+    await act(async () => {
+      triggerReactInputChange(tpl1, '0123456789abcdef')
+    })
+    assert.equal(tpl1.value.length, 64, 'Pasted shorter template must be auto-padded to 64 chars')
+    assert.equal(tpl1.value, '0123456789abcdef' + '_'.repeat(48), 'Pasted shorter template must append trailing _ blanks')
+    console.log('PASS paste auto-pad: 16-hex characters auto-padded with 48 trailing blanks to 64')
+
+    // Test blank markers: *, ?, and space are normalized to _
+    await act(async () => {
+      triggerReactInputChange(tpl1, '0123456789abcde*? 0123456789abcdef')
+    })
+    assert.equal(tpl1.value.length, 64, 'Normalized template must be 64 characters long')
+    assert.equal(tpl1.value.slice(15, 18), '___', 'Blank markers *, ?, space must be converted to _')
+    console.log('PASS paste blank markers: *, ?, and space normalized to _ and padded to 64')
+
+    // Test tap-to-toggle slot grid
+    await act(async () => {
+      triggerReactInputChange(tpl1, TPL)
+    })
+    const card0 = host.querySelectorAll('[data-pair-id]')[0]
+    const slot0Btn = Array.from(card0.querySelectorAll('button')).find((b) => b.getAttribute('aria-label')?.startsWith('Slot 0:'))
+    assert.ok(slot0Btn instanceof HTMLButtonElement, 'Slot 0 button must exist in 64-slot grid')
+    assert.ok(slot0Btn.getAttribute('aria-label')?.includes('0'), 'Slot 0 starts as 0')
+    await act(async () => { slot0Btn.click() })
+    assert.equal(tpl1.value[0], '_', 'Clicking slot 0 toggles fixed 0 to blank _')
+    const slot0BtnBlank = Array.from(card0.querySelectorAll('button')).find((b) => b.getAttribute('aria-label')?.startsWith('Slot 0:'))
+    assert.ok(slot0BtnBlank?.getAttribute('aria-label')?.includes('blank'), 'Slot 0 button aria-label reflects blank')
+    await act(async () => { slot0BtnBlank?.click() })
+    assert.equal(tpl1.value[0], '0', 'Clicking slot 0 again restores 0')
+    console.log('PASS tap-to-toggle grid: slot 0 toggles fixed 0 -> blank _ -> fixed 0')
+
     await act(async () => {
       triggerReactInputChange(tpl1, TPL)
       triggerReactInputChange(tpl2, TPL)

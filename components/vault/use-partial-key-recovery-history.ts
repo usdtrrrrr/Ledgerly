@@ -11,6 +11,8 @@ import {
   type RecoveryHistoryRecord, type RecoveryHistorySyncState, type RemoteRecoveryTemplate,
 } from '@/lib/partial-key-recovery'
 
+import { usePartialKeyCoordinatorStore } from '@/store/partial-key-coordinator'
+
 const LOCAL_FLUSH_INTERVAL_MS = 2_000
 const REMOTE_FLUSH_INTERVAL_MS = 15_000
 
@@ -81,7 +83,13 @@ export const usePartialKeyRecoveryHistory = () => {
     const local = loadRecoveryHistory()
     historyRef.current = local
     setHistory(local)
+    usePartialKeyCoordinatorStore.getState().registerHistoryListener((rec) => {
+      const merged = mergeRecoveryHistory([rec], historyRef.current)
+      historyRef.current = merged
+      setHistory(merged)
+    })
     void syncNow(true)
+    return () => { usePartialKeyCoordinatorStore.getState().registerHistoryListener(null) }
   }, [syncNow])
 
   const pushRecordRemote = useCallback(async (record: RecoveryHistoryRecord, rawTemplate?: string): Promise<void> => {

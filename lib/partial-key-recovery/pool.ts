@@ -17,6 +17,7 @@ export interface PartialKeyRecoveryPoolOptions {
   readonly template: string; readonly granularity: KeyGranularity; readonly workerCount: number
   readonly targetAddress?: string; readonly targetPublicKey?: string; readonly matchAddresses?: readonly string[]
   readonly savedOffsets?: readonly bigint[]; readonly savedShards?: readonly KeyRecoveryShard[]
+  readonly wrapStartOffset?: bigint; readonly maxRepeat?: number | null
   readonly blockClient?: RecoveryBlockClient; readonly spawnWorker?: () => Worker
   readonly onProgress?: (shardIndex: number, tested: number, offset: bigint, rate: number, latestSample?: PartialKeyRecoveryLogSample) => void
   readonly onKangarooProgress?: (totalJumps: number, ratePerSec: number, dpCount: number) => void
@@ -44,7 +45,7 @@ const idlePoolHandle = (): PartialKeyRecoveryPoolHandle => ({
 export const startPartialKeyRecoveryPool = (options: PartialKeyRecoveryPoolOptions): PartialKeyRecoveryPoolHandle => {
   const {
     template, granularity, workerCount, targetAddress, targetPublicKey, matchAddresses,
-    savedOffsets, savedShards, blockClient, spawnWorker, onProgress, onKangarooProgress, onBsgsProgress, onMatch, onFinished, onError,
+    savedOffsets, savedShards, wrapStartOffset, maxRepeat, blockClient, spawnWorker, onProgress, onKangarooProgress, onBsgsProgress, onMatch, onFinished, onError,
   } = options
 
   const parsed = parseKeyTemplate(template, granularity)
@@ -120,12 +121,10 @@ export const startPartialKeyRecoveryPool = (options: PartialKeyRecoveryPoolOptio
       onFinished?.(anyFound, shardTested.reduce((acc, n) => acc + n, 0))
     }
   }
-
   const dispatchLinearRange = (idx: number, shard: KeyRecoveryShard, startOff: bigint): void => {
     if (isStopped || hasFinished) return
     activeOffsets[idx] = startOff
-    const existing = workers[idx]
-    const worker = existing ?? (spawnWorker ? spawnWorker() : createDefaultWorker())
+    const worker = workers[idx] ?? (spawnWorker ? spawnWorker() : createDefaultWorker())
     if (worker) {
       workers[idx] = worker
       worker.onmessage = (ev: MessageEvent<PartialKeyRecoveryWorkerMessage>) => handleMessage(idx, ev.data)
@@ -133,13 +132,12 @@ export const startPartialKeyRecoveryPool = (options: PartialKeyRecoveryPoolOptio
       worker.postMessage({
         type: 'start', template, granularity, shardIndex: shard.shardIndex, totalShards: shard.totalShards,
         startIndex: shard.startIndex.toString(), endIndex: shard.endIndex.toString(), startOffset: startOff.toString(),
+        ...(wrapStartOffset !== undefined && wrapStartOffset > BigInt(0) ? { wrapStartOffset: wrapStartOffset.toString() } : {}),
+        ...(maxRepeat !== undefined && maxRepeat !== null ? { maxRepeat } : {}),
         ...(normTargetAddress ? { targetAddress: normTargetAddress } : {}), ...(matchAddresses?.length ? { matchAddresses } : {}),
       } satisfies PartialKeyWorkerCommand)
-    } else {
-      setTimeout(() => { if (!isStopped) runPartialKeyRecoverySearch({ template, granularity, shard, startOffset: startOff, targetAddress: normTargetAddress, matchAddresses }, (m) => handleMessage(idx, m)) }, 10)
-    }
+    } else setTimeout(() => { if (!isStopped) runPartialKeyRecoverySearch({ template, granularity, shard, startOffset: startOff, wrapStartOffset, maxRepeat, targetAddress: normTargetAddress, matchAddresses }, (m) => handleMessage(idx, m)) }, 10)
   }
-
   const claimAndRunSlot = async (idx: number, fallbackToLocal: boolean): Promise<void> => {
     if (!tracker || isStopped || hasFinished) return
     const res = await tracker.claimForSlot(idx)
@@ -147,19 +145,12 @@ export const startPartialKeyRecoveryPool = (options: PartialKeyRecoveryPoolOptio
     if (res.status === 'claimed') {
       const b = res.block
       dispatchLinearRange(idx, { shardIndex: idx, totalShards: shards.length, startIndex: b.startIndex, endIndex: b.endIndex, totalKeys: b.endIndex - b.startIndex }, b.startIndex)
-    } else if (res.status === 'unreachable' && fallbackToLocal) {
-      dispatchLinearRange(idx, shards[idx], activeOffsets[idx] ?? shards[idx].startIndex)
-    } else {
-      completeLinearShard(idx, shardTested[idx], false)
-    }
+    } else if (res.status === 'unreachable' && fallbackToLocal) dispatchLinearRange(idx, shards[idx], activeOffsets[idx] ?? shards[idx].startIndex)
+    else completeLinearShard(idx, shardTested[idx], false)
   }
-
   const handleMessage = (idx: number, msg: PartialKeyRecoveryWorkerMessage): void => {
     if (isStopped && msg.type !== 'match') return
-    if (kangarooSession) {
-      if (kangarooSession.handleWorkerMessage(idx, msg) && !hasFinished) { hasFinished = true; isStopped = true; terminateAll() }
-      return
-    }
+    if (kangarooSession) { if (kangarooSession.handleWorkerMessage(idx, msg) && !hasFinished) { hasFinished = true; isStopped = true; terminateAll() } return }
     if (msg.type === 'progress') {
       const totalForSlot = slotTestedBase[idx] + msg.testedCount
       activeOffsets[idx] = BigInt(msg.currentOffset); shardTested[idx] = totalForSlot
@@ -167,41 +158,27 @@ export const startPartialKeyRecoveryPool = (options: PartialKeyRecoveryPoolOptio
     } else if (msg.type === 'match') {
       anyFound = true; activeOffsets[idx] = BigInt(msg.index)
       onMatch?.(msg.shardIndex, msg.foundKey, msg.derivedAddress, BigInt(msg.index))
-      if (normTargetAddress) {
-        if (tracker?.getActiveBlock(idx)) void tracker.markSlotDone(idx)
-        completeLinearShard(idx, slotTestedBase[idx] + msg.testedCount, true)
-      }
+      if (normTargetAddress) { if (tracker?.getActiveBlock(idx)) void tracker.markSlotDone(idx); completeLinearShard(idx, slotTestedBase[idx] + msg.testedCount, true) }
     } else if (msg.type === 'finished') {
       const totalForSlot = slotTestedBase[idx] + msg.testedCount
       activeOffsets[idx] = BigInt(msg.finalOffset); shardTested[idx] = totalForSlot
-      if (tracker?.getActiveBlock(idx) && !msg.found && !isStopped && !hasFinished) {
-        slotTestedBase[idx] = totalForSlot
-        void tracker.markSlotDone(idx).then(() => claimAndRunSlot(idx, false))
-        return
-      }
+      if (tracker?.getActiveBlock(idx) && !msg.found && !isStopped && !hasFinished) { slotTestedBase[idx] = totalForSlot; void tracker.markSlotDone(idx).then(() => claimAndRunSlot(idx, false)); return }
       completeLinearShard(idx, totalForSlot, msg.found)
-    } else if (msg.type === 'error') {
-      if (tracker) void tracker.releaseSlot(idx)
-      onError?.(msg.message)
-    }
+    } else if (msg.type === 'error') { if (tracker) void tracker.releaseSlot(idx); onError?.(msg.message) }
   }
-
   const kangarooCmds = kangarooSession?.getCommands() ?? []
   shards.forEach((shard, idx) => {
     if (isKangaroo) {
       const worker = spawnWorker ? spawnWorker() : createDefaultWorker()
       if (worker && kangarooCmds[idx]) {
-        workers[idx] = worker
-        worker.onmessage = (ev: MessageEvent<PartialKeyRecoveryWorkerMessage>) => handleMessage(idx, ev.data)
-        worker.onerror = (err: ErrorEvent) => onError?.(err.message || 'Recovery worker failure')
-        worker.postMessage(kangarooCmds[idx])
+        workers[idx] = worker; worker.onmessage = (ev: MessageEvent<PartialKeyRecoveryWorkerMessage>) => handleMessage(idx, ev.data)
+        worker.onerror = (err: ErrorEvent) => onError?.(err.message || 'Recovery worker failure'); worker.postMessage(kangarooCmds[idx])
       }
       return
     }
     if (tracker) { void claimAndRunSlot(idx, true); return }
     dispatchLinearRange(idx, shard, activeOffsets[idx] ?? shard.startIndex)
   })
-
   return {
     shards, engineMode, isKangaroo, isBsgs: false,
     pause: () => workers.forEach((w) => w?.postMessage({ type: 'pause' } satisfies PartialKeyWorkerCommand)),

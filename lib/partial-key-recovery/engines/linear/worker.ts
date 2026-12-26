@@ -1,22 +1,20 @@
 // lib/partial-key-recovery/worker.ts — Dedicated Web Worker for batched-affine Partial Key Recovery (250ms progress + safe address samples)
 import { createTemplateBatchStepper } from './batch-stepper'
+import { stepLogicalSlice } from './step-logical'
 import { startBsgsSearch, type BsgsRunnerHandle } from '../bsgs/bsgs-runner'
 import { indexToFillIn } from '../../enumerator'
 import { findContiguousBlankRange } from '../kangaroo/kangaroo-math'
 import { startKangarooWalker, type KangarooWalkerHandle } from '../kangaroo/kangaroo-walker'
 import { parseKeyTemplate } from '../../key-template'
 import type { BlankSlot, KeyGranularity } from '../../recovery-types'
+import { normalizeStartOffset } from '../../sharding'
 import { normalizeTargetAddressInput } from '../../target-normalizer'
 import type {
-  PartialKeyRecoveryLogSample,
-  PartialKeyRecoveryWorkerMessage,
-  PartialKeyWorkerStartBsgsCmd,
-  PartialKeyWorkerStartKangarooCmd,
+  PartialKeyRecoveryLogSample, PartialKeyRecoveryWorkerMessage,
+  PartialKeyWorkerStartBsgsCmd, PartialKeyWorkerStartKangarooCmd,
 } from '../../worker-types'
 
-const BATCH_SIZE = 4096
-const PROGRESS_INTERVAL_MS = 250
-const MAX_MESSAGES_PER_SEC_CAP = 4
+const BATCH_SIZE = 4096, PROGRESS_INTERVAL_MS = 250, MAX_MESSAGES_PER_SEC_CAP = 4
 
 export interface PartialKeyWorkerStartCmd {
   readonly type: 'start'
@@ -27,54 +25,36 @@ export interface PartialKeyWorkerStartCmd {
   readonly startIndex: string
   readonly endIndex: string
   readonly startOffset: string
+  readonly wrapStartOffset?: string
+  readonly maxRepeat?: number | null
   readonly targetAddress?: string
   readonly matchAddresses?: readonly string[]
 }
 
 export type PartialKeyWorkerCommand =
-  | PartialKeyWorkerStartCmd
-  | PartialKeyWorkerStartKangarooCmd
-  | PartialKeyWorkerStartBsgsCmd
-  | { readonly type: 'pause' }
-  | { readonly type: 'resume' }
-  | { readonly type: 'stop' }
+  | PartialKeyWorkerStartCmd | PartialKeyWorkerStartKangarooCmd | PartialKeyWorkerStartBsgsCmd
+  | { readonly type: 'pause' } | { readonly type: 'resume' } | { readonly type: 'stop' }
 
-let isRunning = false
-let isPaused = false
-let loopTimer: ReturnType<typeof setTimeout> | null = null
-let shardIndex = 0
-let endIndex = BigInt(0)
-let currentOffset = BigInt(0)
-let testedCount = 0
-let startTimeMs = 0
-let pausedAccumMs = 0
-let pauseStartedMs = 0
-let lastProgressMs = 0
-let msgWindowStartMs = 0
-let msgWindowCount = 0
+let isRunning = false, isPaused = false, loopTimer: ReturnType<typeof setTimeout> | null = null
+let shardIndex = 0, endIndex = BigInt(0), currentOffset = BigInt(0), wrapShift = BigInt(0), totalCombs = BigInt(0)
+let testedCount = 0, startTimeMs = 0, pausedAccumMs = 0, pauseStartedMs = 0, lastProgressMs = 0, msgWindowStartMs = 0, msgWindowCount = 0
 let stepperRef: ReturnType<typeof createTemplateBatchStepper> | null = null
 let activeSlots: readonly BlankSlot[] = []
-let kangarooRef: KangarooWalkerHandle | null = null
-let bsgsRef: BsgsRunnerHandle | null = null
+let kangarooRef: KangarooWalkerHandle | null = null, bsgsRef: BsgsRunnerHandle | null = null
 let latestSample: PartialKeyRecoveryLogSample | null = null
 
 const emit = (msg: PartialKeyRecoveryWorkerMessage): void => {
   const now = performance.now()
-  if (now - msgWindowStartMs >= 1000) {
-    msgWindowStartMs = now
-    msgWindowCount = 0
-  }
+  if (now - msgWindowStartMs >= 1000) { msgWindowStartMs = now; msgWindowCount = 0 }
   if (msg.type === 'progress' && msgWindowCount >= MAX_MESSAGES_PER_SEC_CAP) return
-  msgWindowCount += 1
-  globalThis.postMessage(msg)
+  msgWindowCount += 1; globalThis.postMessage(msg)
 }
 
 const emitProgress = (): void => {
   const now = performance.now()
   const elapsedMs = Math.max(1, Math.round(now - startTimeMs - pausedAccumMs))
   const ratePerSec = Math.round((testedCount * 1000) / elapsedMs)
-  const sampleToSend = latestSample
-  latestSample = null
+  const sampleToSend = latestSample; latestSample = null
   emit({ type: 'progress', shardIndex, testedCount, currentOffset: currentOffset.toString(), elapsedMs, ratePerSec, ...(sampleToSend ? { latestSample: sampleToSend } : {}) })
   lastProgressMs = now
 }
@@ -83,49 +63,26 @@ const clearLoop = (): void => { if (loopTimer) { clearTimeout(loopTimer); loopTi
 const runBatch = (): void => {
   if (!isRunning || isPaused || !stepperRef) return
   try {
-    const res = stepperRef.stepSlice(currentOffset, endIndex, BATCH_SIZE, (hit) => {
+    const res = stepLogicalSlice(stepperRef.stepSlice, currentOffset, endIndex, BATCH_SIZE, wrapShift, totalCombs, (hit) => {
       testedCount += 1
-      emit({
-        type: 'match',
-        shardIndex,
-        foundKey: hit.privateKey,
-        derivedAddress: hit.address,
-        index: hit.index.toString(),
-        testedCount,
-      })
+      emit({ type: 'match', shardIndex, foundKey: hit.privateKey, derivedAddress: hit.address, index: hit.index.toString(), testedCount })
     })
-
     const uncountedSteps = res.stepsDone - (res.stoppedOnTarget ? 1 : 0)
     if (uncountedSteps > 0) testedCount += uncountedSteps
     currentOffset = res.nextOffset
     if (res.latestAddress && res.latestIndex !== null) {
-      latestSample = {
-        address: res.latestAddress,
-        offset: res.latestIndex.toString(),
-        timeMs: Date.now(),
-        fillIn: indexToFillIn(res.latestIndex, activeSlots),
-      }
+      latestSample = { address: res.latestAddress, offset: res.latestIndex.toString(), timeMs: Date.now(), fillIn: indexToFillIn(res.latestIndex, activeSlots) }
     }
-
     if (res.stoppedOnTarget) {
-      isRunning = false
-      emitProgress()
-      emit({ type: 'finished', shardIndex, testedCount, finalOffset: currentOffset.toString(), found: true })
-      return
+      isRunning = false; emitProgress(); emit({ type: 'finished', shardIndex, testedCount, finalOffset: currentOffset.toString(), found: true }); return
     }
-
     if (currentOffset >= endIndex) {
-      isRunning = false
-      emitProgress()
-      emit({ type: 'finished', shardIndex, testedCount, finalOffset: currentOffset.toString(), found: false })
-      return
+      isRunning = false; emitProgress(); emit({ type: 'finished', shardIndex, testedCount, finalOffset: currentOffset.toString(), found: false }); return
     }
-
     if (performance.now() - lastProgressMs >= PROGRESS_INTERVAL_MS) emitProgress()
     if (isRunning && !isPaused) loopTimer = setTimeout(runBatch, 0)
   } catch (err: unknown) {
-    isRunning = false
-    emit({ type: 'error', message: err instanceof Error ? err.message : 'Recovery worker step failed' })
+    isRunning = false; emit({ type: 'error', message: err instanceof Error ? err.message : 'Recovery worker step failed' })
   }
 }
 
@@ -149,7 +106,6 @@ globalThis.onmessage = (e: MessageEvent<PartialKeyWorkerCommand>): void => {
     if (pauseStartedMs > 0) { pausedAccumMs += Math.max(0, performance.now() - pauseStartedMs); pauseStartedMs = 0 }
     isPaused = false; lastProgressMs = performance.now(); runBatch(); return
   }
-
   clearLoop()
   if (bsgsRef) { bsgsRef.stop(); bsgsRef = null }
   if (kangarooRef) { kangarooRef.stop(); kangarooRef = null }
@@ -171,27 +127,25 @@ globalThis.onmessage = (e: MessageEvent<PartialKeyWorkerCommand>): void => {
     kangarooRef = startKangarooWalker(cmd, (dp) => globalThis.postMessage(dp), (prog) => globalThis.postMessage(prog))
     return
   }
-
   const parsed = parseKeyTemplate(cmd.template, cmd.granularity)
   if (!parsed.isValid) { emit({ type: 'error', message: parsed.error ?? 'Invalid template' }); return }
   const addrCheck = normalizeTargetAddressInput(cmd.targetAddress ?? '')
   if (!addrCheck.isValid) { emit({ type: 'error', message: addrCheck.error ?? 'Invalid target address' }); return }
-
   shardIndex = cmd.shardIndex
   const startIdx = BigInt(cmd.startIndex)
   endIndex = BigInt(cmd.endIndex)
   const reqOff = BigInt(cmd.startOffset)
   currentOffset = reqOff >= startIdx && reqOff <= endIndex ? reqOff : startIdx
+  totalCombs = parsed.totalCombinations
+  wrapShift = normalizeStartOffset(cmd.wrapStartOffset, totalCombs)
   const normTarget = addrCheck.kind === 'address' ? addrCheck.normalized : undefined
   activeSlots = parsed.slots
-  stepperRef = createTemplateBatchStepper(parsed, normTarget, cmd.matchAddresses)
+  stepperRef = createTemplateBatchStepper(parsed, normTarget, cmd.matchAddresses, cmd.maxRepeat)
   testedCount = 0; pausedAccumMs = 0; pauseStartedMs = 0; latestSample = null
   startTimeMs = performance.now(); lastProgressMs = startTimeMs; msgWindowStartMs = startTimeMs; msgWindowCount = 0
   isPaused = false; isRunning = true
   if (currentOffset >= endIndex) {
-    isRunning = false
-    emit({ type: 'finished', shardIndex, testedCount: 0, finalOffset: currentOffset.toString(), found: false })
-    return
+    isRunning = false; emit({ type: 'finished', shardIndex, testedCount: 0, finalOffset: currentOffset.toString(), found: false }); return
   }
   runBatch()
 }

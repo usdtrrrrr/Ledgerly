@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-25T04-01-54Z` (app version `0.1.42` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-26T03-34-13Z` (app version `0.1.44` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -15,13 +15,13 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `components/layout/` | 6 | Sticky responsive `Header`, `MobileBottomNav`, `CommandPalette`, gas/tasks chips, `HeaderVersionPopover` |
 | `components/markets/` | 14 | Markets hub tabs (overview, candlestick chart, backtest, analysis, confluence, macro, orderbook, watchlist, alerts, AI box) |
 | `components/ui/` | 6 | Low-level primitives (`button`, `eip8117-address`, `number-stepper-input`, `portal-address-menu`, `sortable-table`, `url-state-bar`) |
-| `components/vault/` | 242 | Feature UI and feature hooks for wallets, activity, balances, safe wallet, wordlist, vanity, recovery, multi-pair PKR, DLP lab, sheets, settings, login |
+| `components/vault/` | 243 | Feature UI and feature hooks for wallets, activity, balances, safe wallet, wordlist, vanity, recovery, multi-pair PKR (`partial-key-start-offset-control`), DLP lab, sheets, settings, login |
 | `hooks/` | 9 | Shared React hooks (`use-mobile`, `use-mobile-layer`, `use-idle-lock`, `use-update-detection`, `use-vanity-draft`, `use-pickable-wallets`, `use-address-trait-context`, `use-base58-working-state`, `use-run-results-sheet-loader`) |
-| `store/` | 3 | Zustand stores (`wallets.ts`, `background-tasks.ts`, `wordlist-save.ts`) |
+| `store/` | 4 | Zustand stores (`wallets.ts`, `background-tasks.ts`, `wordlist-save.ts`, `partial-key-coordinator.ts`) |
 | `types/` | 4 | Shared TypeScript interfaces (`wallet.ts`, `wallet-lists.ts`, `wallet-store.ts`, `vault.ts`) |
-| `lib/` | 328 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
+| `lib/` | 331 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
 | `docs/` | 1 | Self-hosting guide (`docs/SETUP.md`) |
-| `scripts/` | 121 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
+| `scripts/` | 123 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
 | `report/` | `YYYY-MM-DD/` | Append-only run reports organized by UTC date (`report/YYYY-MM-DD/NNN-<topic>-report.md` for new runs; previously reorganized legacy timestamped files kept unrenamed) |
 | `public/` | 10 | Static image assets under `public/assets/aistudio/` |
 | Root files | 16 | `GLOBAL-RULES.md`, `RULES.md`, `README.md`, `package.json`, `bun.lock`, `next.config.ts`, `middleware.ts`, `tsconfig.json`, `eslint.config.mjs`, `.eslintrc.json`, `postcss.config.mjs`, `netlify.toml`, `metadata.json`, `.env.example`, `.gitignore`, `next-env.d.ts` |
@@ -37,7 +37,7 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `lib/db/` | 10 | Cached MongoDB client (`mongo.ts`), `wallet_addresses` write guard, `secrets-db`, `recovery-templates-db`, `recovery-blocks-db`, `lists-db`, `alerts-db`, `alerts-digest`, `deleted-wallets`, `vanity-plans-db` |
 | `lib/dlp-lab/` | 2 | Finite-field toy-curve arithmetic and live DLP algorithm race (Linear, BSGS, Kangaroo, Pollard's Rho, Pohlig-Hellman) |
 | `lib/guards/` | 8 | Blocklist, entropy tier-1 checks, key/seed/vanity/custom-pool validation guards |
-| `lib/partial-key-recovery/` | 37 | Subfolder layout (`engines/{linear,bsgs,kangaroo}`, `history`, `multi-job`, `sync`): key template parser, combinadics enumerator, sharding, cursor, batched-affine linear worker (reusing Vanity's pipeline), deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, multi-job coordinator, hook launch/resume wiring helpers, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync, server template sync (`recovery-templates`), dynamic `2^22`-key block claiming (`block-sync`), full-address target diff formatter |
+| `lib/partial-key-recovery/` | 40 | Subfolder layout (`engines/{linear,bsgs,kangaroo}`, `history`, `multi-job`, `sync`): key template parser, combinadics enumerator, wrap-around sharding (`sharding.ts`, `cursor.ts`, `engines/linear/step-logical.ts`), optional `maxRepeat` filter (`repeat-filter.ts`), batched-affine linear worker (reusing Vanity's pipeline), deterministic BSGS (`<=32`-bit), Pollard's Kangaroo, unified multi-job coordinator, Pair #1 live handlers (`pair1-handlers.ts`), hook launch/resume wiring helpers, shared target/pubkey/TX normalizer, TX pubkey resolver, grouped history/checkpoints/sync, server template sync (`recovery-templates`), dynamic `2^22`-key block claiming (`block-sync`), full-address target diff formatter |
 | `lib/sheets/` | 21 | Google Sheets Apps Script client, write queue, dedup, payload mappers, activity reconcile, balance flow, migration, self-test |
 | `lib/storage-backend/` | 5 | Storage routing abstraction (`mongo-backend`, `sheet-backend`, `routing`, `types`) |
 | `lib/tasks/` | 6 | Background task manager types, helpers, local persistence, visibility, task runners |
@@ -159,7 +159,7 @@ Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically
 - **Navigation & shell**: `components/layout/header.tsx` (ResizeObserver overflow nav, gas/ETH chips, sync button), `mobile-bottom-nav.tsx`, `command-palette.tsx`, `header-tasks-chip.tsx`, `header-gas-chip.tsx`, `header-version-popover.tsx`.
 - **UI primitives**: `components/ui/{button,eip8117-address,number-stepper-input,portal-address-menu,sortable-table,url-state-bar}.tsx`.
 - **Shared hooks**: `hooks/{use-mobile,use-mobile-layer,use-idle-lock,use-update-detection,use-vanity-draft,use-pickable-wallets,use-address-trait-context,use-base58-working-state,use-run-results-sheet-loader}.ts`.
-- **State stores**: `store/wallets.ts` (main wallet/settings/sync store), `store/background-tasks.ts` (global task runner state), `store/wordlist-save.ts` (wordlist save coordinator).
+- **State stores**: `store/wallets.ts` (main wallet/settings/sync store), `store/background-tasks.ts` (global task runner state), `store/wordlist-save.ts` (wordlist save coordinator), `store/partial-key-coordinator.ts` (unified singleton coordinator for PKR Pair #1 & Multi-Pair Queue).
 - **Shared types**: `types/{wallet,wallet-lists,wallet-store,vault}.ts`.
 - **Core utilities**: `lib/db/mongo.ts` (cached client + typed collections + startup indexes), `lib/db/wallet-addresses-write-guard.ts`, `lib/time-vn.ts` & `lib/vietnam-time.ts` (Vietnam ISO/date formatting), `lib/utils.ts` (`cn()`), `lib/url-state/*` (Zod URL state codecs), `lib/vanity-preset-db-helpers.ts` (`resolveVanityPresetUserScope`), `lib/canonical-wallet-save.ts` (canonical save wrapper).
 

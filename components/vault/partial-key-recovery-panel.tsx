@@ -11,6 +11,7 @@ import { PartialKeyRecoveryMatchCard } from '@/components/vault/partial-key-reco
 import { PartialKeyRecoveryProgress } from '@/components/vault/partial-key-recovery-progress'
 import { PartialKeyRecoveryResumeStrip } from '@/components/vault/partial-key-recovery-resume-strip'
 import { PartialKeyRecoveryShards } from '@/components/vault/partial-key-recovery-shards'
+import { PartialKeyStartOffsetControl } from '@/components/vault/partial-key-start-offset-control'
 import { PartialKeyRecoveryStats } from '@/components/vault/partial-key-recovery-stats'
 import { PartialKeyRecoveryTargetBar } from '@/components/vault/partial-key-recovery-target-bar'
 import { PartialKeyWorkerControl } from '@/components/vault/partial-key-worker-control'
@@ -52,55 +53,37 @@ export const PartialKeyRecoveryPanel = ({
             <h2 className="text-sm font-semibold text-slate-100">Partial Key Recovery</h2>
           </div>
           <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-slate-900 border border-slate-800" role="tablist" aria-label="Key Recovery workspace view">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={subView === 'recovery'}
-              onClick={() => setSubView('recovery')}
-              className={`min-h-[36px] sm:min-h-[28px] inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                subView === 'recovery' ? 'bg-sky-400 text-slate-950 font-semibold' : 'text-slate-300 hover:text-slate-100'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5 shrink-0" />
-              <span>Key Recovery</span>
+            <button type="button" role="tab" aria-selected={subView === 'recovery'} onClick={() => setSubView('recovery')}
+              className={`min-h-[36px] sm:min-h-[28px] inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${subView === 'recovery' ? 'bg-sky-400 text-slate-950 font-semibold' : 'text-slate-300 hover:text-slate-100'}`}>
+              <KeyRound className="w-3.5 h-3.5 shrink-0" /><span>Key Recovery</span>
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={subView === 'dlp-lab'}
-              onClick={() => setSubView('dlp-lab')}
-              className={`min-h-[36px] sm:min-h-[28px] inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                subView === 'dlp-lab' ? 'bg-sky-400 text-slate-950 font-semibold' : 'text-slate-300 hover:text-slate-100'
-              }`}
-            >
-              <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-              <span>DLP Algorithm Lab</span>
+            <button type="button" role="tab" aria-selected={subView === 'dlp-lab'} onClick={() => setSubView('dlp-lab')}
+              className={`min-h-[36px] sm:min-h-[28px] inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${subView === 'dlp-lab' ? 'bg-sky-400 text-slate-950 font-semibold' : 'text-slate-300 hover:text-slate-100'}`}>
+              <FlaskConical className="w-3.5 h-3.5 shrink-0" /><span>DLP Algorithm Lab</span>
             </button>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-mono">
           <span className="inline-flex items-center gap-1.5 text-emerald-400">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span>In-memory keys · zero network search</span>
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" /><span>In-memory keys · zero network search</span>
           </span>
           <span aria-hidden="true">·</span>
-          <span className={autoSaveMatches ? 'text-emerald-300' : 'text-amber-300'}>
-            Auto-Save {autoSaveMatches ? 'ON' : 'OFF'}
-          </span>
+          <span className={autoSaveMatches ? 'text-emerald-300' : 'text-amber-300'}>Auto-Save {autoSaveMatches ? 'ON' : 'OFF'}</span>
         </div>
       </div>
 
-      {subView === 'dlp-lab' ? (
-        <DlpAlgorithmLab />
-      ) : (
+      {subView === 'dlp-lab' ? <DlpAlgorithmLab /> : (
         <>
-          <PartialKeyRecoveryGrid
-            template={rec.template} granularity={rec.granularity} disabled={isRunningOrPaused}
-            error={rec.parsed.error} onChangeTemplate={rec.setTemplate}
-          />
+          <PartialKeyRecoveryGrid template={rec.template} granularity={rec.granularity} disabled={isRunningOrPaused} error={rec.parsed.error} onChangeTemplate={rec.setTemplate} />
           <PartialKeyRecoveryStats
-            granularity={rec.granularity} disabled={isRunningOrPaused}
-            onGranularityChange={rec.setGranularity} parsed={rec.parsed} estimate={rec.estimate}
+            granularity={rec.granularity} maxRepeat={rec.maxRepeat} disabled={isRunningOrPaused}
+            onGranularityChange={rec.setGranularity} onMaxRepeatChange={rec.setMaxRepeat}
+            parsed={rec.parsed} estimate={rec.estimate}
+          />
+          <PartialKeyStartOffsetControl
+            value={rec.wrapStartOffset} totalCombinations={rec.parsed.totalCombinations}
+            disabled={isRunningOrPaused} ariaLabel="Single run start offset"
+            onChange={rec.setWrapStartOffset}
           />
           <PartialKeyRecoveryTargetBar
             targetAddress={rec.targetAddress} onTargetAddressChange={rec.setTargetAddress}
