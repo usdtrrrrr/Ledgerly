@@ -58,18 +58,16 @@ const renderSessionParity = async (label: string, opts: { cores: number; width: 
     const pkrMultiInput = pkrHost.querySelector('input[aria-label="Pair #1 workers"]')
 
     assert.ok(vanitySlider instanceof HTMLInputElement, `${label}: Vanity slider missing`)
-    assert.ok(pkrSingleInput instanceof HTMLInputElement, `${label}: PKR single-run worker input missing`)
-    assert.ok(pkrMultiInput instanceof HTMLInputElement, `${label}: PKR Multi-Pair worker input missing`)
+    assert.equal(pkrSingleInput, null, `${label}: duplicate top Single run panel must not render on /recover/partial-key`)
+    assert.ok(pkrMultiInput instanceof HTMLInputElement, `${label}: PKR Multi-Pair Pair #1 worker input missing`)
 
     const vanityMax = Number(vanitySlider.getAttribute('max'))
-    const pkrSingleMax = Number(pkrSingleInput.getAttribute('max'))
     const pkrMultiMax = Number(pkrMultiInput.getAttribute('max'))
 
     assert.equal(vanityMax, opts.expectedMax, `${label}: Vanity max mismatch`)
-    assert.equal(pkrSingleMax, vanityMax, `${label}: PKR single-run max (${pkrSingleMax}) must equal Vanity max (${vanityMax})`)
-    assert.equal(pkrMultiMax, vanityMax, `${label}: PKR Multi-Pair max (${pkrMultiMax}) must equal Vanity max (${vanityMax})`)
+    assert.equal(pkrMultiMax, vanityMax, `${label}: PKR Pair #1 max (${pkrMultiMax}) must equal Vanity max (${vanityMax})`)
     assert.ok(pkrHost.textContent?.includes(`Budget: ${vanityMax}w`), `${label}: Multi-Pair header must show Budget: ${vanityMax}w`)
-    console.log(`PASS ${label}: Vanity max=${vanityMax}, PKR single max=${pkrSingleMax}, PKR Multi-Pair max=${pkrMultiMax} (Budget: ${vanityMax}w)`)
+    console.log(`PASS ${label}: Vanity max=${vanityMax}, PKR single-view Pair #1 max=${pkrMultiMax} (Budget: ${vanityMax}w, no duplicate panel)`)
   } finally {
     globalThis.fetch = prevFetch
     Reflect.set(globalThis, 'self', prevSelf)

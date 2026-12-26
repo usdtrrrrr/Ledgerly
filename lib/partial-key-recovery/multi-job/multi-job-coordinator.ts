@@ -86,14 +86,14 @@ export const createMultiJobCoordinator = (options: MultiJobCoordinatorOptions) =
       maxRepeat: job.maxRepeat ?? null,
       blockClient,
       spawnWorker: options.spawnWorker,
-      onProgress: (si, sTested, off, rate, sample) => {
+      onProgress: (si, sTested, off, rate, sample, skipped) => {
         perShardTested[si] = sTested
         const sumTested = perShardTested.reduce((a, b) => a + b, 0)
         const curOffsets = handle.getCurrentOffsets()
         curOffsets[si] = off
         setState(job.id, { testedCount: sumTested, offsets: curOffsets.map((x) => x.toString()) })
         emitCheckpoint(job.id, curOffsets, sumTested, 'running')
-        options.onProgress?.(job.id, si, sTested, off, rate, sample)
+        options.onProgress?.(job.id, si, sTested, off, rate, sample, skipped)
         emitUpdate()
       },
       onBsgsProgress: (p) => { options.onBsgsProgress?.(job.id, p) },

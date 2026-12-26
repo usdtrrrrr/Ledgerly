@@ -74,3 +74,21 @@ export const indexExceedsMaxRepeat = (
   }
   return false
 }
+
+/** Populates skipBuf[0..chunkLen) with 1 for repeat-exceeding indices and returns valid (unskipped) count. */
+export const fillChunkSkipMask = (
+  skipBuf: Uint8Array,
+  startIndex: bigint,
+  chunkLen: number,
+  slots: readonly BlankSlot[],
+  maxRepeat: PkrMaxRepeat,
+): number => {
+  let validCount = 0
+  for (let i = 0; i < chunkLen; i += 1) {
+    const skip = indexExceedsMaxRepeat(startIndex + BigInt(i), slots, maxRepeat)
+    skipBuf[i] = skip ? 1 : 0
+    if (!skip) validCount += 1
+  }
+  return validCount
+}
+

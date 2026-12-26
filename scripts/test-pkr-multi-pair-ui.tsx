@@ -90,7 +90,12 @@ const run = async (): Promise<void> => {
     assert.equal(wInput2.value, '2')
     console.log('PASS per-pair worker control: defaults to hardwareConcurrency-1 (4), accepts 2w')
 
-    // 4. 64-slot grid: auto-pad shorter pastes with trailing _, normalize *, ?, space markers, and tap-to-toggle
+    // 4. 64-slot grid: expand via "Edit template", then test auto-pad, markers, and tap-to-toggle
+    for (const label of ['Edit Pair #1 template', 'Edit Pair #2 template', 'Edit Pair #3 template']) {
+      const toggle = host.querySelector(`button[aria-label="${label}"]`)
+      assert.ok(toggle instanceof HTMLButtonElement, `${label} toggle button must exist`)
+      await act(async () => { toggle.click() })
+    }
     const tpl1 = host.querySelector('[aria-label="Pair #1 template"]') as HTMLTextAreaElement
     const tgt1 = host.querySelector('input[aria-label="Pair #1 target"]') as HTMLInputElement
     const tpl2 = host.querySelector('[aria-label="Pair #2 template"]') as HTMLTextAreaElement

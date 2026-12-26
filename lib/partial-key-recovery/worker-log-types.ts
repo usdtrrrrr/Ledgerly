@@ -24,6 +24,7 @@ export interface RecoveryShardCardSnapshot {
   readonly state: RecoveryWorkerCardStatus
   readonly speed: number
   readonly tries: number
+  readonly skippedCount?: number
   readonly progressPct: number
   readonly currentOffset: string
   readonly lastEvent: RecoveryLogEvent | null
@@ -73,6 +74,7 @@ export interface InternalShardSlot {
   currentOffset: bigint
   speed: number
   tries: number
+  skippedCount: number
   finished: boolean
   ring: Array<RecoveryLogEvent | undefined>
   head: number

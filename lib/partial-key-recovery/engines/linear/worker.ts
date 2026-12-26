@@ -37,7 +37,7 @@ export type PartialKeyWorkerCommand =
 
 let isRunning = false, isPaused = false, loopTimer: ReturnType<typeof setTimeout> | null = null
 let shardIndex = 0, endIndex = BigInt(0), currentOffset = BigInt(0), wrapShift = BigInt(0), totalCombs = BigInt(0)
-let testedCount = 0, startTimeMs = 0, pausedAccumMs = 0, pauseStartedMs = 0, lastProgressMs = 0, msgWindowStartMs = 0, msgWindowCount = 0
+let testedCount = 0, skippedCount = 0, startTimeMs = 0, pausedAccumMs = 0, pauseStartedMs = 0, lastProgressMs = 0, msgWindowStartMs = 0, msgWindowCount = 0
 let stepperRef: ReturnType<typeof createTemplateBatchStepper> | null = null
 let activeSlots: readonly BlankSlot[] = []
 let kangarooRef: KangarooWalkerHandle | null = null, bsgsRef: BsgsRunnerHandle | null = null
@@ -55,7 +55,7 @@ const emitProgress = (): void => {
   const elapsedMs = Math.max(1, Math.round(now - startTimeMs - pausedAccumMs))
   const ratePerSec = Math.round((testedCount * 1000) / elapsedMs)
   const sampleToSend = latestSample; latestSample = null
-  emit({ type: 'progress', shardIndex, testedCount, currentOffset: currentOffset.toString(), elapsedMs, ratePerSec, ...(sampleToSend ? { latestSample: sampleToSend } : {}) })
+  emit({ type: 'progress', shardIndex, testedCount, currentOffset: currentOffset.toString(), elapsedMs, ratePerSec, ...(skippedCount > 0 ? { skippedCount } : {}), ...(sampleToSend ? { latestSample: sampleToSend } : {}) })
   lastProgressMs = now
 }
 const clearLoop = (): void => { if (loopTimer) { clearTimeout(loopTimer); loopTimer = null } }
@@ -67,7 +67,8 @@ const runBatch = (): void => {
       testedCount += 1
       emit({ type: 'match', shardIndex, foundKey: hit.privateKey, derivedAddress: hit.address, index: hit.index.toString(), testedCount })
     })
-    const uncountedSteps = res.stepsDone - (res.stoppedOnTarget ? 1 : 0)
+    const uncountedSteps = res.stepsDone + res.skippedCount - (res.stoppedOnTarget ? 1 : 0)
+    if (res.skippedCount > 0) skippedCount += res.skippedCount
     if (uncountedSteps > 0) testedCount += uncountedSteps
     currentOffset = res.nextOffset
     if (res.latestAddress && res.latestIndex !== null) {
@@ -141,7 +142,7 @@ globalThis.onmessage = (e: MessageEvent<PartialKeyWorkerCommand>): void => {
   const normTarget = addrCheck.kind === 'address' ? addrCheck.normalized : undefined
   activeSlots = parsed.slots
   stepperRef = createTemplateBatchStepper(parsed, normTarget, cmd.matchAddresses, cmd.maxRepeat)
-  testedCount = 0; pausedAccumMs = 0; pauseStartedMs = 0; latestSample = null
+  testedCount = 0; skippedCount = 0; pausedAccumMs = 0; pauseStartedMs = 0; latestSample = null
   startTimeMs = performance.now(); lastProgressMs = startTimeMs; msgWindowStartMs = startTimeMs; msgWindowCount = 0
   isPaused = false; isRunning = true
   if (currentOffset >= endIndex) {

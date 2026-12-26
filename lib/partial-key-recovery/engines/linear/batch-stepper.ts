@@ -19,7 +19,7 @@ import {
 } from './batch-affine-math'
 import { indexToFillIn, materializePrivateKey } from '../../enumerator'
 import type { ParsedKeyTemplate } from '../../recovery-types'
-import { indexExceedsMaxRepeat, normalizePkrMaxRepeat } from '../../repeat-filter'
+import { fillChunkSkipMask, normalizePkrMaxRepeat } from '../../repeat-filter'
 
 const ZERO = BigInt(0), ONE = BigInt(1)
 
@@ -57,6 +57,7 @@ export const createTemplateBatchStepper = (
   const denoms = new Array<bigint>(BATCH_INVERSION_SIZE).fill(ZERO)
   const outX = new Array<bigint>(BATCH_INVERSION_SIZE).fill(ZERO)
   const outY = new Array<bigint>(BATCH_INVERSION_SIZE).fill(ZERO)
+  const skipBuf = repeatLimit !== null ? new Uint8Array(BATCH_INVERSION_SIZE) : null
   const targetBytes = targetAddress ? parseAddrBytes20(targetAddress) : null
   const targetTag32 = targetBytes ? tag32Of20(targetBytes, 0) : 0
   const ownBuckets = buildOwnBucketMap(targetBytes, matchAddresses)
@@ -140,8 +141,14 @@ export const createTemplateBatchStepper = (
       const remLimit = Number(limit - cur)
       const chunkLen = remBlock < remLimit ? remBlock : remLimit
       const isSafeBlock = blockBaseScalar >= ONE && blockBaseScalar + plan.blockMaxOffset < CURVE_N && plan.tailSlotCount > 0
+      if (skipBuf && repeatLimit !== null && fillChunkSkipMask(skipBuf, cur, chunkLen, parsed.slots, repeatLimit) === 0) {
+        skippedCount += chunkLen; cur += BigInt(chunkLen)
+        expectedCur = sub + chunkLen === plan.tailBlockSize ? (advanceToNextBlock() ? cur : null) : cur
+        continue
+      }
 
       if (isSafeBlock) stepAffineTableBatch(blockAnchor, plan.table, chunkLen, denoms, outX, outY, sub)
+      let chunkSampled = false
       const evalOne = (i: number): StepSliceResult | null => {
         const itemIdx = cur + BigInt(i)
         stepsDone += 1
@@ -158,7 +165,9 @@ export const createTemplateBatchStepper = (
           }
         }
         if (!digest) return null
-        if (!isSafeBlock || i === chunkLen - 1) { latestAddress = digestToAddressLower(digest); latestIndex = itemIdx }
+        if (!isSafeBlock || i === chunkLen - 1 || (repeatLimit !== null && !chunkSampled)) {
+          latestAddress = digestToAddressLower(digest); latestIndex = itemIdx; chunkSampled = true
+        }
         const hit = checkDigestMatch(itemIdx, digest)
         if (hit) {
           onMatch(hit)
@@ -170,17 +179,13 @@ export const createTemplateBatchStepper = (
         return null
       }
 
-      if (repeatLimit !== null) {
+      if (skipBuf) {
         for (let i = 0; i < chunkLen; i += 1) {
-          if (indexExceedsMaxRepeat(cur + BigInt(i), parsed.slots, repeatLimit)) { skippedCount += 1; continue }
-          const stop = evalOne(i)
-          if (stop) return stop
+          if (skipBuf[i] === 1) { skippedCount += 1; continue }
+          const stop = evalOne(i); if (stop) return stop
         }
       } else {
-        for (let i = 0; i < chunkLen; i += 1) {
-          const stop = evalOne(i)
-          if (stop) return stop
-        }
+        for (let i = 0; i < chunkLen; i += 1) { const stop = evalOne(i); if (stop) return stop }
       }
 
       cur += BigInt(chunkLen)

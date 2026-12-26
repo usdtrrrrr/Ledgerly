@@ -32,7 +32,8 @@ const arePropsEqual = (prev: PartialKeyRecoveryWorkerCardProps, next: PartialKey
   if (a === b) return true
   if (
     a.workerId !== b.workerId || a.state !== b.state || a.speed !== b.speed ||
-    a.tries !== b.tries || a.progressPct !== b.progressPct || a.currentOffset !== b.currentOffset
+    a.tries !== b.tries || (a.skippedCount ?? 0) !== (b.skippedCount ?? 0) ||
+    a.progressPct !== b.progressPct || a.currentOffset !== b.currentOffset
   ) return false
   if ((a.lastEvent?.id ?? null) !== (b.lastEvent?.id ?? null)) return false
   if (next.isExpanded && (a.events.length !== b.events.length || a.events[0]?.id !== b.events[0]?.id)) return false
@@ -89,7 +90,13 @@ const PartialKeyRecoveryWorkerCardInner = ({
 
         <div
           className="min-w-0 truncate whitespace-nowrap text-[10px] font-mono text-slate-300"
-          title={last ? `${last.fillIn ? `${last.fillIn} · ` : ''}${last.address} · #${last.offset} · ${last.timeText}` : 'Waiting for sample'}
+          title={
+            last
+              ? `${last.fillIn ? `${last.fillIn} · ` : ''}${last.address} · #${last.offset} · ${last.timeText}`
+              : (worker.skippedCount ?? 0) > 0
+                ? `Skipping repeats (${worker.skippedCount?.toLocaleString()} skipped)`
+                : 'Waiting for sample'
+          }
         >
           {last ? (
             <>
@@ -99,6 +106,8 @@ const PartialKeyRecoveryWorkerCardInner = ({
               <span className="text-sky-300">#{last.offset}</span>
               <span className="text-slate-500"> · {last.timeText}</span>
             </>
+          ) : (worker.skippedCount ?? 0) > 0 ? (
+            <span className="text-amber-300/90">Skipping repeats ({worker.skippedCount?.toLocaleString()} skipped)…</span>
           ) : (
             <span className="text-slate-500">Waiting for sample…</span>
           )}

@@ -74,10 +74,11 @@ export const usePartialKeyRecoveryLog = (initialShards: readonly KeyRecoveryShar
     speed: number,
     totals: { totalTested: number; keysPerSec: number; elapsedMs: number; etaSeconds: number },
     sample?: PartialKeyRecoveryLogSample,
+    skippedCount?: number,
   ): void => {
     const s = stateRef.current
     if (!s) return
-    pushRecoveryShardProgress(s, shardIdx, tries, offset, speed, totals, sample)
+    pushRecoveryShardProgress(s, shardIdx, tries, offset, speed, totals, sample, skippedCount)
     const due = flushRecoveryLogIfDue(s, performance.now())
     if (due) setSnapshot(due)
   }, [])

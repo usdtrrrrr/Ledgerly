@@ -56,9 +56,9 @@ export interface PartialKeyCoordinatorStoreState {
 }
 
 let activeCoordinator: ReturnType<typeof createMultiJobCoordinator> | null = null
-let activeSpawnWorker: (() => Worker) | undefined
-let pair1Handlers: Pair1LiveHandlers | null = null
-let historyListener: ((rec: RecoveryHistoryRecord) => void) | null = null
+let activeSpawnWorker: (() => Worker) | undefined, pair1Handlers: Pair1LiveHandlers | null = null
+let historyListener: ((rec: RecoveryHistoryRecord) => void) | null = null, pair1WorkerCountCustom = false
+const mkPair1 = (wc: number): MultiPairDraft => ({ id: SINGLE_RUN_PAIR_ID, label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: wc, wrapStartOffset: '0', maxRepeat: null, templateSynced: null })
 
 const toDef = (p: MultiPairDraft, budget: number, ownAddrs: readonly string[]): MultiJobDefinition => {
   const trimmed = p.target.trim()
@@ -133,10 +133,13 @@ export const usePartialKeyCoordinatorStore = create<PartialKeyCoordinatorStoreSt
   }
 
   return {
-    pairs: [{ id: SINGLE_RUN_PAIR_ID, label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: getVanitySessionWorkerCap().defaultWorkerCount, wrapStartOffset: '0', maxRepeat: null, templateSynced: null }],
+    pairs: [mkPair1(getVanitySessionWorkerCap().cap)],
     jobStates: {}, savedCheckpoints: {}, sharedHistory: [], isAllRunning: false, notice: null, activeWorkers: 0,
     budget: getVanitySessionWorkerCap().cap,
-    setBudget: (budget: number) => { set({ budget }); activeCoordinator?.updateBudget(budget) },
+    setBudget: (budget: number) => {
+      set((s) => ({ budget, pairs: s.pairs.map((p) => (p.id === SINGLE_RUN_PAIR_ID ? { ...p, workerCount: pair1WorkerCountCustom ? clampWc(p.workerCount, budget) : budget } : p)) }))
+      activeCoordinator?.updateBudget(budget)
+    },
     addPair: () => set((s) => ({ pairs: renumber([...s.pairs, { id: `pkr-pair-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label: '', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: s.budget, wrapStartOffset: '0', maxRepeat: null, templateSynced: null }]) })),
     removePair: (id: string) => {
       if (id === SINGLE_RUN_PAIR_ID) return
@@ -144,12 +147,14 @@ export const usePartialKeyCoordinatorStore = create<PartialKeyCoordinatorStoreSt
       set((s) => ({ pairs: renumber(s.pairs.filter((p) => p.id !== id)) }))
     },
     updatePair: (id: string, patch: PairPatch) => {
+      if (id === SINGLE_RUN_PAIR_ID && patch.workerCount !== undefined) pair1WorkerCountCustom = true
       const resets = 'template' in patch || 'target' in patch || 'granularity' in patch || 'wrapStartOffset' in patch
       set((s) => ({ pairs: s.pairs.map((p) => (p.id === id ? { ...p, ...patch, ...(patch.workerCount !== undefined ? { workerCount: clampWc(patch.workerCount, s.budget) } : {}), ...(resets && !('savedShards' in patch) ? { savedShards: undefined } : {}) } : p)) }))
     },
-    syncPair1: (patch: PairPatch) => set((s) => ({
-      pairs: s.pairs.map((p) => (p.id === SINGLE_RUN_PAIR_ID ? { ...p, ...patch, ...(patch.workerCount !== undefined ? { workerCount: clampWc(patch.workerCount, s.budget) } : {}) } : p)),
-    })),
+    syncPair1: (patch: PairPatch) => {
+      if (patch.workerCount !== undefined) pair1WorkerCountCustom = true
+      set((s) => ({ pairs: s.pairs.map((p) => (p.id === SINGLE_RUN_PAIR_ID ? { ...p, ...patch, ...(patch.workerCount !== undefined ? { workerCount: clampWc(patch.workerCount, s.budget) } : {}) } : p)) }))
+    },
     registerPair1Handlers: (handlers) => { pair1Handlers = handlers },
     registerHistoryListener: (listener) => { historyListener = listener },
     startPair: (id, hc, spawnWorker, overrideDef) => {
@@ -186,12 +191,9 @@ export const usePartialKeyCoordinatorStore = create<PartialKeyCoordinatorStoreSt
       get().startPair(id, hc)
     },
     resetForTests: () => {
-      activeCoordinator?.stopAll(); activeCoordinator = null; activeSpawnWorker = undefined; pair1Handlers = null; historyListener = null
-      set({
-        pairs: [{ id: SINGLE_RUN_PAIR_ID, label: 'Pair #1', template: DEFAULT_SAMPLE_TEMPLATE, target: '', granularity: 'nibble', workerCount: getVanitySessionWorkerCap().defaultWorkerCount, wrapStartOffset: '0', maxRepeat: null, templateSynced: null }],
-        jobStates: {}, savedCheckpoints: {}, sharedHistory: [], isAllRunning: false, notice: null, activeWorkers: 0,
-        budget: getVanitySessionWorkerCap().cap,
-      })
+      activeCoordinator?.stopAll(); activeCoordinator = null; activeSpawnWorker = undefined; pair1Handlers = null; historyListener = null; pair1WorkerCountCustom = false
+      const cap = getVanitySessionWorkerCap().cap
+      set({ pairs: [mkPair1(cap)], jobStates: {}, savedCheckpoints: {}, sharedHistory: [], isAllRunning: false, notice: null, activeWorkers: 0, budget: cap })
     },
   }
 })

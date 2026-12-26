@@ -67,6 +67,7 @@ export interface MultiJobCoordinatorOptions {
     offset: bigint,
     rate: number,
     latestSample?: { readonly address: string; readonly offset: string; readonly timeMs: number; readonly fillIn?: string },
+    skippedCount?: number,
   ) => void
   readonly onBsgsProgress?: (jobId: string, progress: { readonly phase: 'baby' | 'giant'; readonly babyStepsBuilt: number; readonly babyStepsTotal: number; readonly giantStepsDone: number; readonly maxGiantSteps: number; readonly ratePerSec: number; readonly elapsedMs: number; readonly estMemoryKb: number }) => void
   readonly onKangarooProgress?: (jobId: string, totalJumps: number, ratePerSec: number, dpCount: number) => void

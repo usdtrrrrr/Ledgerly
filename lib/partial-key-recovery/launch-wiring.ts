@@ -98,7 +98,7 @@ export interface ExecuteHookLaunchArgs {
   readonly startRunLog: (shards: readonly KeyRecoveryShard[], total: bigint, mode: RecoveryEngineMode, kExpected: number, label: string, normTarget: string) => void
   readonly commitSnapshot: (nextStatus: RecoveryHistoryStatus, testedTotal: number, force: boolean) => void
   readonly handleDiscoveredMatch: (shardIdx: number, keyHex: string, address: string, idx: bigint) => void
-  readonly pushShardProgress: (idx: number, tested: number, offset: bigint, rate: number, tot: { totalTested: number; keysPerSec: number; elapsedMs: number; etaSeconds: number }, s?: PartialKeyRecoveryLogSample) => void
+  readonly pushShardProgress: (idx: number, tested: number, offset: bigint, rate: number, tot: { totalTested: number; keysPerSec: number; elapsedMs: number; etaSeconds: number }, s?: PartialKeyRecoveryLogSample, skippedCount?: number) => void
   readonly pushBsgsProgress: (phase: 'baby' | 'giant', built: number, total: number, gDone: number, gMax: number, rate: number, ms: number, kb: number) => void
   readonly pushKangarooProgress: (jumps: number, rate: number, dpCount: number, elapsedMs: number) => void
   readonly setRunLogStatus: (status: RecoveryWorkerLogSnapshot['runStatus']) => void
@@ -135,13 +135,13 @@ export const executeHookRecoveryLaunch = (args: ExecuteHookLaunchArgs): void => 
     targetAddress: normTarget, targetPublicKey: plan.engine === 'kangaroo' || plan.engine === 'bsgs' ? (args.pubCheck.normalized || undefined) : undefined,
     matchAddresses: normTarget ? undefined : args.ownEvmAddresses, savedOffsets: plan.resOffsets,
     onMatch: args.handleDiscoveredMatch,
-    onProgress: (shardIdx, sTested, offset, rate, sample) => {
+    onProgress: (shardIdx, sTested, offset, rate, sample, skippedCount) => {
       st.shardTested[shardIdx] = sTested; st.shardRates[shardIdx] = rate; st.shardOffsets[shardIdx] = offset
       const sumTested = st.baseTested + sumNumberArray(st.shardTested), totalRate = sumNumberArray(st.shardRates)
       const curElapsed = Date.now() - st.runStartMs
       const completed = plan.initShards.reduce((acc, sh, i) => acc + ((st.shardOffsets[i] ?? sh.startIndex) - sh.startIndex), BigInt(0))
       const est = computeSpeedEstimate(args.parsed.totalCombinations, completed, totalRate > 0 ? totalRate : args.effectiveSpeed)
-      args.pushShardProgress(shardIdx, sTested, offset, rate, { totalTested: sumTested, keysPerSec: totalRate, elapsedMs: curElapsed, etaSeconds: est.estimatedSeconds }, sample)
+      args.pushShardProgress(shardIdx, sTested, offset, rate, { totalTested: sumTested, keysPerSec: totalRate, elapsedMs: curElapsed, etaSeconds: est.estimatedSeconds }, sample, skippedCount)
       args.commitSnapshot('running', sumTested, false)
       if (!isUiFlushDue(st, args.uiIntervalMs)) return
       args.setTestedCount(sumTested); args.setRatePerSec(totalRate); args.setElapsedMs(curElapsed); args.setEvaluatedOffsetCount(completed)

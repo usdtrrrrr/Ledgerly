@@ -14,7 +14,7 @@ against external address lists.
 4. [L] Encrypt secrets at rest (MongoDB and Sheet). Needs owner decision
    to change RULES.md §5.
 5. [S] Make build fail on type/lint errors; confirm one clean local build.
-6. [S] Initialize git so every task has a diff and a rollback point.
+6. [x] [S] Initialize git so every task has a diff and a rollback point.
 
 ## Next: make it reliable
 7. [M] One canonical save path with a visible "Not synced" state (RULES.md §6).

@@ -1,9 +1,9 @@
-// components/vault/partial-key-multi-pair-card.tsx — Pair card with 64-slot grid, start-offset control, enabled/disabled Start distinction, and worker control
+// components/vault/partial-key-recovery/partial-key-multi-pair-card.tsx — Pair card with collapsible template grid, start-offset control, enabled/disabled Start distinction, and worker control
 'use client'
 
 import React, { useMemo, useState } from 'react'
 import { Eye, EyeOff, Play, RotateCcw, Square, Trash2 } from 'lucide-react'
-import { PartialKeyRecoveryGrid } from '@/components/vault/partial-key-recovery/partial-key-recovery-grid'
+import { PartialKeyPairTemplateSection } from '@/components/vault/partial-key-recovery/partial-key-pair-template-section'
 import { PartialKeyStartOffsetControl } from '@/components/vault/partial-key-recovery/partial-key-start-offset-control'
 import { PartialKeyWorkerControl } from '@/components/vault/partial-key-recovery/partial-key-worker-control'
 import type { MultiPairDraft, PairPatch } from '@/store/partial-key-coordinator'
@@ -98,9 +98,9 @@ export const PartialKeyMultiPairCard = ({
         </div>
       </div>
       <div className="space-y-2">
-        <PartialKeyRecoveryGrid
-          template={pair.template} granularity={pair.granularity} disabled={isRunning} error={parsed.error}
-          ariaLabel={`${displayLabel} template`} idPrefix={`pkr-pair-${pair.id}`} compact
+        <PartialKeyPairTemplateSection
+          template={pair.template} granularity={pair.granularity} disabled={isRunning} parsed={parsed}
+          displayLabel={displayLabel} idPrefix={`pkr-pair-${pair.id}`}
           onChangeTemplate={(template) => onUpdate(pair.id, { template })}
         />
         <PartialKeyStartOffsetControl

@@ -22,6 +22,7 @@ export interface Pair1HandlerDeps {
     rate: number,
     tot: { totalTested: number; keysPerSec: number; elapsedMs: number; etaSeconds: number },
     sample?: PartialKeyRecoveryLogSample,
+    skippedCount?: number,
   ) => void
   readonly pushBsgsProgress: (
     phase: 'baby' | 'giant',
@@ -64,6 +65,7 @@ export const buildPair1LiveHandlers = (d: Pair1HandlerDeps) => ({
     off: bigint,
     rate: number,
     sample?: { readonly address: string; readonly offset: string; readonly timeMs: number; readonly fillIn?: string },
+    skippedCount?: number,
   ): void => {
     d.st.shardTested[si] = sTested
     d.st.shardRates[si] = rate
@@ -83,6 +85,7 @@ export const buildPair1LiveHandlers = (d: Pair1HandlerDeps) => ({
       rate,
       { totalTested: sumTested, keysPerSec: totalRate, elapsedMs: curElapsed, etaSeconds: est.estimatedSeconds },
       sample,
+      skippedCount,
     )
     d.commitSnapshot('running', sumTested, false)
     if (!isUiFlushDue(d.st, d.uiIntervalMs)) return

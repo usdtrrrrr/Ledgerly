@@ -27,6 +27,7 @@ export interface PartialKeyRecoveryProgressEvent {
   readonly currentOffset: string
   readonly elapsedMs: number
   readonly ratePerSec: number
+  readonly skippedCount?: number
   readonly latestSample?: PartialKeyRecoveryLogSample
 }
 

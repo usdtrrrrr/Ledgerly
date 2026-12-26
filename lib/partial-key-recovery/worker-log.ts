@@ -13,7 +13,7 @@ export * from './worker-log-types'
 
 const createSlot = (sh: KeyRecoveryShard): InternalShardSlot => ({
   workerId: sh.shardIndex, shardStart: sh.startIndex, shardEnd: sh.endIndex, shardTotal: sh.totalKeys,
-  currentOffset: sh.startIndex, speed: 0, tries: 0, finished: false,
+  currentOffset: sh.startIndex, speed: 0, tries: 0, skippedCount: 0, finished: false,
   ring: new Array<RecoveryLogEvent | undefined>(PKR_LOG_RING_CAPACITY).fill(undefined), head: 0, size: 0,
 })
 
@@ -35,7 +35,7 @@ const readRingNewest = (slot: InternalShardSlot): RecoveryLogEvent[] => {
 const deriveSlotState = (runStatus: RecoveryWorkerCardStatus, slot: InternalShardSlot): RecoveryWorkerCardStatus => {
   if (slot.finished) return 'finished'
   if (runStatus === 'idle' || runStatus === 'stopped' || runStatus === 'paused' || runStatus === 'finished') return runStatus
-  return slot.speed > 0 || slot.tries > 0 || slot.size > 0 ? 'running' : 'warming'
+  return slot.speed > 0 || slot.tries > 0 || slot.skippedCount > 0 || slot.size > 0 || slot.currentOffset > slot.shardStart ? 'running' : 'warming'
 }
 
 export const buildRecoveryLogSnapshot = (state: RecoveryWorkerLogState): RecoveryWorkerLogSnapshot => {
@@ -48,7 +48,7 @@ export const buildRecoveryLogSnapshot = (state: RecoveryWorkerLogState): Recover
     return {
       workerId: s.workerId, label: `W${s.workerId + 1}`, shardLabel: `Shard #${s.workerId + 1}`,
       rangeLabel: `[${s.shardStart.toString()} … ${s.shardEnd.toString()})`,
-      state: slotState, speed: s.speed, tries: s.tries, progressPct: computeBigIntPercent(doneInShard, s.shardTotal),
+      state: slotState, speed: s.speed, tries: s.tries, ...(s.skippedCount > 0 ? { skippedCount: s.skippedCount } : {}), progressPct: computeBigIntPercent(doneInShard, s.shardTotal),
       currentOffset: s.currentOffset.toString(), lastEvent: events[0] ?? null, events,
     }
   })
@@ -141,7 +141,7 @@ export const pushRecoveryKangarooProgress = (
 export const pushRecoveryShardProgress = (
   state: RecoveryWorkerLogState, shardIdx: number, tries: number, offset: bigint, speed: number,
   totals: { totalTested: number; keysPerSec: number; elapsedMs: number; etaSeconds: number },
-  sample?: PartialKeyRecoveryLogSample,
+  sample?: PartialKeyRecoveryLogSample, skippedCount?: number,
 ): void => {
   state.totalTested = Math.max(state.totalTested, totals.totalTested)
   state.keysPerSec = Math.max(0, Math.round(totals.keysPerSec))
@@ -150,6 +150,7 @@ export const pushRecoveryShardProgress = (
   const slot = state.slots[shardIdx]
   if (!slot) return
   slot.tries = Math.max(slot.tries, tries); slot.speed = Math.max(0, Math.round(speed)); slot.currentOffset = offset
+  if (skippedCount !== undefined && skippedCount > 0) slot.skippedCount = Math.max(slot.skippedCount, skippedCount)
   if (offset >= slot.shardEnd) slot.finished = true
   if (sample && !state.isPaused) {
     state.nextEventId += 1

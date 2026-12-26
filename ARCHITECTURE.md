@@ -1,6 +1,6 @@
 # Ledgerly — Architecture
 
-Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-26T04-26-51Z` (app version `0.1.47` from `package.json`).
+Generated from read-only structural scan at `2026-12-22T07-09-59Z` and updated at `2026-12-26T05-35-54Z` (app version `0.1.49` from `package.json`).
 
 ## 1. Overview
 Ledgerly is a Next.js 15 (App Router) + React 19 + TypeScript application using Tailwind CSS v4, Zustand (`store/`), Zod, `@noble/*` / `@scure/*` / `viem` for cryptographic derivation and recovery, `lightweight-charts` for market charts, WebCrypto (`PBKDF2-SHA256` + `AES-GCM`) for local encrypted records, MongoDB (`mongodb`) for server persistence, and an optional Google Apps Script web app proxy for Google Sheets storage. Global site access is gated by `middleware.ts` using an `httpOnly` `ledgerly_session` cookie issued via `SITE_PASSCODE` or one-time HMAC login links (`LOGIN_LINK_SECRET`).
@@ -16,13 +16,13 @@ Hard boundaries enforced by `RULES.md`: no checking generated seeds/keys against
 | `components/markets/` | 14 | Markets hub tabs (overview, candlestick chart, backtest, analysis, confluence, macro, orderbook, watchlist, alerts, AI box) |
 | `components/ui/` | 6 | Low-level primitives (`button`, `eip8117-address`, `number-stepper-input`, `portal-address-menu`, `sortable-table`, `url-state-bar`) |
 | `components/vault/` | 217 | Flat feature UI and hooks for wallets, activity, balances, safe wallet, wordlist, vanity, PKR hooks (`use-partial-key-*`, `use-tx-public-key-resolver`), DLP lab, sheets, settings, login |
-| `components/vault/partial-key-recovery/` | 26 | Moved Partial Key Recovery & BIP-39 recovery UI components (`partial-key-*.tsx`, `recovery-*.tsx`; 243 total files under `components/vault/`) |
+| `components/vault/partial-key-recovery/` | 27 | Moved Partial Key Recovery & BIP-39 recovery UI components (`partial-key-*.tsx`, `recovery-*.tsx`, incl. `partial-key-pair-template-section.tsx`; 244 total files under `components/vault/`) |
 | `hooks/` | 9 | Shared React hooks (`use-mobile`, `use-mobile-layer`, `use-idle-lock`, `use-update-detection`, `use-vanity-draft`, `use-pickable-wallets`, `use-address-trait-context`, `use-base58-working-state`, `use-run-results-sheet-loader`) |
 | `store/` | 4 | Zustand stores (`wallets.ts`, `background-tasks.ts`, `wordlist-save.ts`, `partial-key-coordinator.ts`) |
 | `types/` | 4 | Shared TypeScript interfaces (`wallet.ts`, `wallet-lists.ts`, `wallet-store.ts`, `vault.ts`) |
 | `lib/` | 336 | Pure business logic, crypto/workers, API/sync clients, DB layer, and 16 feature subfolders (listed below) |
 | `docs/` | 1 | Self-hosting guide (`docs/SETUP.md`) |
-| `scripts/` | 124 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
+| `scripts/` | 126 | Offline tests, DOM tests (`happy-dom`), benchmarks, and read-only diagnostic scripts |
 | `report/` | `YYYY-MM-DD/` | Append-only run reports organized by UTC date (`report/YYYY-MM-DD/NNN-<topic>-report.md` for new runs; previously reorganized legacy timestamped files kept unrenamed) |
 | `public/` | 10 | Static image assets under `public/assets/aistudio/` |
 | Root files | 16 | `GLOBAL-RULES.md`, `RULES.md`, `README.md`, `package.json`, `bun.lock`, `next.config.ts`, `middleware.ts`, `tsconfig.json`, `eslint.config.mjs`, `.eslintrc.json`, `postcss.config.mjs`, `netlify.toml`, `metadata.json`, `.env.example`, `.gitignore`, `next-env.d.ts` |
@@ -69,7 +69,7 @@ Root `lib/` modules cover crypto/derivation (`bip39.ts`, `derive.ts`, `derive-ve
 | `/wordlist` (`app/wordlist/page.tsx`) | Offline BIP-39 Wordlist & Batch Generator |
 | `/vanity` (`app/vanity/page.tsx`) | Vanity address generator with `SheetRoutingToggle` and `VanityPanel` |
 | `/recover` (`app/recover/page.tsx`) | BIP-39 mnemonic recovery workbench (links to `/recover/partial-key`) |
-| `/recover/partial-key` (`app/recover/partial-key/page.tsx`) | Dedicated Partial Key Recovery workbench (single-run, DLP lab, and multi-pair queue) |
+| `/recover/partial-key` (`app/recover/partial-key/page.tsx`) | Dedicated Partial Key Recovery workbench (single-view Multi-Pair Queue with Pair #1 present on load & collapsible `"Edit template"` grid) |
 | `/settings` (`app/settings/page.tsx`) | RPC endpoints, tokens, explorers, automation, storage, and backups |
 
 Configured temporary redirects in `next.config.ts`: `/derive` (built dynamically), `/approvals`, and `/send` redirect to `/wallets`. Global request protection runs through `middleware.ts` (allows `/api/auth*` and `/login`, verifies `ledgerly_session`, strips secret query params, redeems `?token=`).

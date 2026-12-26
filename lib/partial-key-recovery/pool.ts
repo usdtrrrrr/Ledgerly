@@ -19,7 +19,7 @@ export interface PartialKeyRecoveryPoolOptions {
   readonly savedOffsets?: readonly bigint[]; readonly savedShards?: readonly KeyRecoveryShard[]
   readonly wrapStartOffset?: bigint; readonly maxRepeat?: number | null
   readonly blockClient?: RecoveryBlockClient; readonly spawnWorker?: () => Worker
-  readonly onProgress?: (shardIndex: number, tested: number, offset: bigint, rate: number, latestSample?: PartialKeyRecoveryLogSample) => void
+  readonly onProgress?: (shardIndex: number, tested: number, offset: bigint, rate: number, latestSample?: PartialKeyRecoveryLogSample, skippedCount?: number) => void
   readonly onKangarooProgress?: (totalJumps: number, ratePerSec: number, dpCount: number) => void
   readonly onBsgsProgress?: (progress: Omit<PartialKeyBsgsProgressEvent, 'type'>) => void
   readonly onMatch?: (shardIndex: number, foundKey: string, derivedAddress: string, index: bigint) => void
@@ -154,7 +154,7 @@ export const startPartialKeyRecoveryPool = (options: PartialKeyRecoveryPoolOptio
     if (msg.type === 'progress') {
       const totalForSlot = slotTestedBase[idx] + msg.testedCount
       activeOffsets[idx] = BigInt(msg.currentOffset); shardTested[idx] = totalForSlot
-      onProgress?.(msg.shardIndex, totalForSlot, BigInt(msg.currentOffset), msg.ratePerSec, msg.latestSample)
+      onProgress?.(msg.shardIndex, totalForSlot, BigInt(msg.currentOffset), msg.ratePerSec, msg.latestSample, msg.skippedCount)
     } else if (msg.type === 'match') {
       anyFound = true; activeOffsets[idx] = BigInt(msg.index)
       onMatch?.(msg.shardIndex, msg.foundKey, msg.derivedAddress, BigInt(msg.index))

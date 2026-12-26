@@ -36,6 +36,7 @@ export const runPartialKeyRecoverySearch = (
 
   let currentOffset = startOffset >= shard.startIndex && startOffset <= shard.endIndex ? startOffset : shard.startIndex
   let testedCount = 0
+  let skippedCount = 0
   const startTime = Date.now()
   let lastProgressTime = startTime
   let latestSample: PartialKeyRecoveryLogSample | null = null
@@ -53,6 +54,7 @@ export const runPartialKeyRecoverySearch = (
       currentOffset: currentOffset.toString(),
       elapsedMs,
       ratePerSec,
+      ...(skippedCount > 0 ? { skippedCount } : {}),
       ...(sampleToSend ? { latestSample: sampleToSend } : {}),
     })
     lastProgressTime = now
@@ -73,7 +75,8 @@ export const runPartialKeyRecoverySearch = (
       })
     })
 
-    const uncounted = res.stepsDone - (emittedStopMatch ? 1 : 0)
+    const uncounted = res.stepsDone + res.skippedCount - (emittedStopMatch ? 1 : 0)
+    if (res.skippedCount > 0) skippedCount += res.skippedCount
     if (uncounted > 0) testedCount += uncounted
     currentOffset = res.nextOffset
     if (res.latestAddress && res.latestIndex !== null) {
